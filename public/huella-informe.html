@@ -55,6 +55,8 @@
     .inf { padding: 0; }
   }
   .desliza { overflow-x: auto; }
+  /* En móvil la tabla desliza: la primera columna (fuente, nota de la biomasa) no se queda en 80 px. */
+  .desliza td:first-child { min-width: 13em; }
   @media print { .desliza { overflow: visible; } }
 </style>
 </head>

@@ -131,6 +131,11 @@
   .desglose td { padding: 8px 6px; border-bottom: 1px solid var(--cream-d); }
   .desglose td.n { text-align: right; white-space: nowrap; vertical-align: top; }
   .desglose .operacion { font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
+  /* En móvil «menos del 1 %» parte en dos líneas y deja sitio a la fuente y su nota. */
+  @media (max-width: 520px) {
+    .desglose td { padding: 8px 4px; }
+    .desglose td.n:last-child { white-space: normal; width: 4.5em; }
+  }
   .etiqueta-parcial { display: inline-block; background: #FFF4E5; color: #9A3412; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; margin-bottom: 8px; }
   .avisos-hc ul { margin: 6px 0; padding-left: 20px; }
   .avisos-hc { margin-top: 12px; font-size: 14px; color: #9A3412; background: #FFF4E5; border-radius: 10px; padding: 10px 12px; text-align: left; }
