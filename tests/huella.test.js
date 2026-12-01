@@ -1,9 +1,12 @@
 // Pruebas de la calculadora de huella gratuita. Ejecutar: npm test
 import { test } from "node:test";
+import crypto from "node:crypto";
 import assert from "node:assert/strict";
 import { calcular, simular, objetivo, textoCuestionario, tablasMiteco, limpiarEntrada, toneladas, gasOficial, operacion } from "../public/huella/calculo.js";
 import { COMERCIALIZADORAS } from "../public/huella/comercializadoras.js";
-import { crearCalculadora, correoInforme, hashToken, limpiar, limpiarBorrador, borradorConDatos } from "../api/huella/_acciones.js";
+import { crearCalculadora, correoInforme, hashToken, limpiar, limpiarBorrador, borradorConDatos, enviarAvisoAnual } from "../api/huella/_acciones.js";
+import { montarMensaje } from "../api/agenda/_correo.js";
+import { ULTIMO_ANIO } from "../public/huella/calculo.js";
 import { crearDatosHuellaMemoria } from "../tools/huella-memoria.mjs";
 
 // Caso validado en la app contra la calculadora oficial (47,24 t en el Excel del MITECO).
@@ -152,21 +155,22 @@ test("simulador, objetivo y texto para cuestionarios", () => {
 function montar(agenda) {
   const datos = crearDatosHuellaMemoria(agenda);
   const enviados = [];
-  const handler = crearCalculadora({
+  const deps = {
     datos,
     correo: { remitente: "app@evidran.com", async enviar(m) { enviados.push(m); } },
     comercializadoras: COMERCIALIZADORAS,
     ahora: () => new Date("2026-10-30T10:00:00Z"),
     ajustes: () => ({ base: "https://www.evidran.com", avisos: "demo@evidran.com" }),
     cron: "",
-  });
+  };
+  const handler = crearCalculadora(deps);
   let ip = 0;
   const llamar = async (body) => {
     const res = { statusCode: 0, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } };
     await handler({ method: body.metodo || "POST", headers: { "x-forwarded-for": `10.1.0.${++ip}` }, body }, res);
     return res;
   };
-  return { datos, enviados, llamar };
+  return { datos, enviados, llamar, deps };
 }
 
 test("calcular, pedir el informe, confirmar con el enlace y darse de baja", async () => {
@@ -272,7 +276,8 @@ test("el cron borra los contactos sin actividad en 24 meses y nada más", async 
   t.datos._db.contactos.push({ ...t.datos._db.contactos[0], id: "viejo", ultima_actividad: "2024-10-29T00:00:00.000Z" });
   t.datos._db.contactos.push({ ...t.datos._db.contactos[0], id: "justo", ultima_actividad: "2024-10-31T00:00:00.000Z" });
   const r = await t.llamar({ metodo: "GET" });
-  assert.deepEqual(r.body, { borrados: 1 });
+  assert.equal(r.body.borrados, 1);
+  assert.deepEqual(r.body.avisos, { anio: ULTIMO_ANIO, enviados: 0, pendientes: 0 }, "con los factores de siempre no se avisa a nadie");
   assert.deepEqual(t.datos._db.contactos.map((c) => c.id).slice(1), ["justo"]);
   assert.equal(t.datos._db.calculos.length, 1, "los cálculos (sin datos personales) se quedan");
   // Con CRON_SECRET, sin la cabecera correcta no hace nada.
@@ -434,4 +439,81 @@ test("lo guardado a medias solo lleva claves simples y textos cortos", () => {
   assert.equal(limpiarBorrador(null), null);
   assert.equal(borradorConDatos(b), true);
   assert.equal(borradorConDatos(limpiarBorrador({ anio: 2025, fijas: [{ combustible: "gas_natural", cantidadTexto: "  " }] })), false);
+});
+
+// Aviso anual de factores nuevos (fase 2, 1 dic 2026).
+function contacto(t, campos) {
+  const x = {
+    id: crypto.randomUUID(), creado_en: `2026-0${t.datos._db.contactos.length + 1}-01T00:00:00Z`, tipo: "informe", calculo_id: null,
+    email: "ana@metal.es", empresa: "Metal SL", telefono: null, acepta_novedades: true, acepta_llamada: false,
+    token_hash: crypto.randomUUID(), confirmado_en: "2026-01-01T00:00:00Z", baja_en: null, aviso_anio: 2025, ...campos,
+  };
+  t.datos._db.contactos.push(x);
+  return x;
+}
+
+test("aviso anual: solo a quien lo aceptó y confirmó, uno por correo, con su último cálculo y enlace de baja", async () => {
+  const t = montar();
+  const c = await t.llamar({ accion: "calcular", entrada: CASO });
+  const a1 = contacto(t, { calculo_id: c.body.id });
+  const a2 = contacto(t, { email: "Ana@Metal.es ", tipo: "guardado", borrador: { anio: 2025 } });
+  contacto(t, { email: "sin@novedades.es", acepta_novedades: false });
+  contacto(t, { email: "sin@confirmar.es", confirmado_en: null });
+  contacto(t, { email: "de@baja.es", baja_en: "2026-02-01T00:00:00Z" });
+  contacto(t, { email: "ya@avisado.es", aviso_anio: 2026 });
+
+  const r = await enviarAvisoAnual(t.deps, { anio: 2026 });
+  assert.deepEqual(r, { anio: 2026, enviados: 1, pendientes: 0 });
+  assert.equal(t.enviados.length, 2);
+  const [aviso, resumen] = t.enviados;
+  assert.equal(aviso.para, "ana@metal.es");
+  assert.equal(aviso.asunto, "Ya están los factores de 2026: calcula tu huella de 2026");
+  assert.match(aviso.html, /factores de emisión de 2026 en su calculadora/);
+  assert.match(aviso.html, /Tu último cálculo, el de 2025, dio <strong>47,2 t CO₂e<\/strong>/);
+  assert.match(aviso.html, /Calcular mi huella de 2026/);
+  const token = aviso.html.match(/\/huella\/baja\/([A-Za-z0-9_-]+)/)[1];
+  assert.equal(aviso.lista.unsubscribe, `https://www.evidran.com/huella/baja/${token}`);
+  assert.equal(resumen.para, "demo@evidran.com");
+  assert.equal(resumen.asunto, "Aviso anual de factores de 2026: enviado a 1 contacto");
+  const db = t.datos._db.contactos;
+  assert.deepEqual([a1, a2].map((x) => db.find((y) => y.id === x.id).aviso_anio), [2026, 2026]);
+  assert.equal(db.find((y) => y.id === a1.id).baja_hash, hashToken(token));
+
+  // Otra vuelta del cron el mismo año: nada.
+  assert.deepEqual(await enviarAvisoAnual(t.deps, { anio: 2026 }), { anio: 2026, enviados: 0, pendientes: 0 });
+  assert.equal(t.enviados.length, 2);
+
+  // La baja desde el aviso vale para todo lo que dejó con ese correo.
+  assert.equal((await t.llamar({ accion: "baja", token })).statusCode, 200);
+  assert.deepEqual([a1, a2].map((x) => db.find((y) => y.id === x.id).acepta_novedades), [false, false]);
+  assert.ok(db.find((y) => y.id === a2.id).baja_en);
+  assert.equal(db.find((y) => y.email === "ya@avisado.es").acepta_novedades, true, "a los demás no les toca");
+});
+
+test("aviso anual: como mucho un tope al día; los demás, al día siguiente", async () => {
+  const t = montar();
+  for (const e of ["a@a.es", "b@b.es", "c@c.es"]) contacto(t, { email: e, empresa: e });
+  assert.deepEqual(await enviarAvisoAnual(t.deps, { anio: 2026, tope: 2 }), { anio: 2026, enviados: 2, pendientes: 1 });
+  assert.match(t.enviados.at(-1).html, /Quedan para los próximos días<\/td><td[^>]*>1</);
+  assert.deepEqual(await enviarAvisoAnual(t.deps, { anio: 2026, tope: 2 }), { anio: 2026, enviados: 1, pendientes: 0 });
+  assert.deepEqual(t.enviados.filter((m) => m.para !== "demo@evidran.com").map((m) => m.para), ["a@a.es", "b@b.es", "c@c.es"]);
+  assert.doesNotMatch(t.enviados.find((m) => m.para === "c@c.es").html, /Tu último cálculo/, "sin cálculo no se inventa cifra");
+});
+
+test("aviso anual: si el correo falla, no se marca y se reintenta", async () => {
+  const t = montar();
+  contacto(t, {});
+  t.deps.correo = { async enviar() { throw Object.assign(new Error("x"), { code: "ECONNECTION" }); } };
+  assert.deepEqual(await enviarAvisoAnual(t.deps, { anio: 2026 }), { anio: 2026, enviados: 0, pendientes: 1 });
+  assert.equal(t.datos._db.contactos[0].aviso_anio, 2025);
+});
+
+test("los contactos nuevos ya conocen los factores de la calculadora; el correo lleva la baja en la cabecera", async () => {
+  const t = montar();
+  await pedirYConfirmar(t, { llamada: false });
+  await t.llamar({ accion: "guardar", borrador: A_MEDIAS, email: "eva@x.es", empresa: "X" });
+  assert.deepEqual(t.datos._db.contactos.map((c) => c.aviso_anio), [ULTIMO_ANIO, ULTIMO_ANIO]);
+  const m = montarMensaje({ remitente: "app@evidran.com", para: "a@a.es", asunto: "x", html: "<p>x</p>", lista: { unsubscribe: "https://www.evidran.com/huella/baja/abc" } });
+  assert.deepEqual(m.list, { unsubscribe: "https://www.evidran.com/huella/baja/abc" });
+  assert.equal(montarMensaje({ remitente: "a@a.es", para: "b@b.es", asunto: "x", html: "x" }).list, undefined);
 });

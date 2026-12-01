@@ -9,7 +9,7 @@ import { textoDeHtml, documentoHtml } from "./_logica.js";
 
 // El mensaje tal cual sale: HTML completo + texto plano + invitación de
 // calendario. Separado del envío para poder probarlo sin SMTP.
-export function montarMensaje({ remitente, para, asunto, html, ics, metodo, responderA }) {
+export function montarMensaje({ remitente, para, asunto, html, ics, metodo, responderA, lista }) {
   return {
     from: { name: "Evidran", address: remitente },
     to: para,
@@ -18,6 +18,8 @@ export function montarMensaje({ remitente, para, asunto, html, ics, metodo, resp
     text: textoDeHtml(html),
     html: documentoHtml(html, asunto),
     icalEvent: ics ? { method: metodo || "REQUEST", filename: "demo-evidran.ics", content: ics } : undefined,
+    // Cabecera List-Unsubscribe: el botón «Cancelar suscripción» de Gmail y Outlook.
+    list: lista || undefined,
   };
 }
 

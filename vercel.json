@@ -27,6 +27,10 @@
     {
       "source": "/huella/seguir/:token",
       "destination": "/huella.html"
+    },
+    {
+      "source": "/huella/baja/:token",
+      "destination": "/huella-baja.html"
     }
   ],
   "headers": [
@@ -235,7 +239,33 @@
       ]
     },
     {
+      "source": "/huella/baja/:token",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
       "source": "/huella-informe.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/huella-baja.html",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -247,7 +277,7 @@
   "crons": [
     {
       "path": "/api/huella/calculadora",
-      "schedule": "0 4 * * 1"
+      "schedule": "0 4 * * *"
     }
   ]
 }

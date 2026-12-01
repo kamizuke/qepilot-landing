@@ -23,6 +23,27 @@ export function crearDatosHuella(env) {
     async editarContacto(id, campos) {
       await rest(env, `huella_contacto?id=eq.${id}`, { method: "PATCH", body: campos });
     },
+    async contactoPorBaja(hash) {
+      const filas = await rest(env, `huella_contacto?baja_hash=eq.${hash}&select=*&limit=1`);
+      return filas?.[0] || null;
+    },
+    async contactosSinBaja() {
+      return (await rest(env, "huella_contacto?baja_en=is.null&select=id,email&limit=10000")) || [];
+    },
+    async editarContactos(ids, campos) {
+      if (!ids.length) return;
+      await rest(env, `huella_contacto?id=in.(${ids.join(",")})`, { method: "PATCH", body: campos });
+    },
+    // A quién le toca el aviso anual de los factores de `anio`.
+    async pendientesAviso(anio) {
+      return (
+        (await rest(
+          env,
+          `huella_contacto?acepta_novedades=eq.true&confirmado_en=not.is.null&baja_en=is.null&aviso_anio=lt.${Number(anio)}` +
+            "&select=id,email,empresa,creado_en,huella_calculo(anio,total_kg,creado_en)&order=creado_en.asc&limit=5000"
+        )) || []
+      );
+    },
     // Borra los contactos sin actividad desde antes de `antesIso`; devuelve cuántos.
     async borrarAntiguos(antesIso) {
       const filas = await rest(env, `huella_contacto?ultima_actividad=lt.${encodeURIComponent(antesIso)}&select=id`, {

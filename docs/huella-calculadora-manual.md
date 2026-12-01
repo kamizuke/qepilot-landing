@@ -4,14 +4,17 @@ Herramienta gratuita para captar contactos: calcula la huella de carbono de
 una empresa (alcances 1 y 2) con los factores oficiales del MITECO, sin crear
 cuenta. Propuesta completa: doc «Calculadora de huella gratuita para captar
 contactos» (https://claude.ai/artifact/8Jc596SZZvbDNaHX3gtnDb). Fase 1
-(calculadora e informe) y tres partes de la fase 2 (borrado a los 24 meses,
-paso a la lista de llamadas y «guárdalo para seguir luego»).
+(calculadora e informe) y cuatro partes de la fase 2 (borrado a los 24 meses,
+paso a la lista de llamadas, «guárdalo para seguir luego» y aviso anual de
+factores nuevos).
 
 - **Calculadora**: `evidran.com/huella` (pública, sale en Google).
 - **Informe**: `evidran.com/huella/informe/<enlace>`, que llega por correo
   (no sale en Google).
 - **Seguir con un cálculo guardado**: `evidran.com/huella/seguir/<enlace>`,
   que llega por correo (no sale en Google).
+- **Baja de los avisos**: `evidran.com/huella/baja/<enlace>`, que va en cada
+  aviso anual (no sale en Google).
 
 ## Cómo funciona
 
@@ -68,7 +71,22 @@ paso a la lista de llamadas y «guárdalo para seguir luego»).
    pregunta. Si al final pide el informe, es un contacto nuevo con su propio
    enlace y su propio aviso. En la base de datos va en `huella_contacto` con
    `tipo = 'guardado'`, el formulario en `borrador` y sin cálculo.
-8. **Borrado a los 24 meses.** Cada lunes a las 4:00 (UTC) un cron de Vercel
+8. **Aviso anual de factores nuevos.** Cuando la calculadora de la web tiene
+   los factores de un año nuevo (el último año de `factoresOficiales.js` pasa,
+   por ejemplo, de 2025 a 2026), el cron diario manda un correo «Ya están los
+   factores de 2026: calcula tu huella de 2026» a quien marcó la casilla de
+   avisos, confirmó su correo y no se ha dado de baja. Un solo correo por
+   dirección aunque haya pedido varios informes, con su último cálculo («dio
+   47,2 t CO₂e»), el botón **Calcular mi huella de 2026** y su enlace de baja
+   (también en la cabecera, para el botón «Cancelar suscripción» de Gmail).
+   Salen como mucho 40 al día; el resto, los días siguientes. Ese día te llega
+   un resumen a demo@evidran.com con cuántos han salido y cuántos quedan. Si un
+   envío falla, se reintenta al día siguiente. La baja vale para todo lo que
+   dejó con ese correo y pide pulsar un botón (para que un programa que revisa
+   enlaces no dé de baja a nadie). Quien llega después de que estén los
+   factores nuevos ya no recibe el aviso de ese año. Columnas: `aviso_anio`
+   (último año de factores que conoce) y `baja_hash`.
+9. **Borrado a los 24 meses.** Cada día a las 4:00 (UTC) el mismo cron de Vercel
    borra los contactos de la calculadora sin actividad en 24 meses (también
    los cálculos guardados a medias), como dice
    la política de privacidad. Los cálculos no tienen datos personales y se
@@ -82,7 +100,8 @@ de prueba: 47,2 t, validado contra el Excel del MITECO con un 0,085 %).
 
 1. **Supabase → SQL Editor:** pega entero `migraciones/huella-calculadora.sql`
    después `migraciones/huella-fase2.sql` y después
-   `migraciones/huella-guardar.sql`, y pulsa **Run** en cada uno.
+   `migraciones/huella-guardar.sql` y `migraciones/huella-aviso-anual.sql`, y
+   pulsa **Run** en cada uno.
    Crean `huella_calculo` y `huella_contacto` (tablas de la web, no de la app),
    la última actividad de cada contacto y el «contacto caliente» de la lista
    de llamadas.
@@ -106,9 +125,13 @@ node tools/copiar-factores-huella.mjs
 
 Después, Commit + Push en los dos repositorios.
 
+**Ojo: al subir los factores de un año nuevo a la web sale el aviso anual** al
+día siguiente a las 4:00 (UTC), solo. Antes de subirlos, revisa el texto del
+correo en `correoAvisoAnual` (`api/huella/_acciones.js`) y comprueba la
+calculadora con el año nuevo.
+
 ## Lo que queda para la fase 2
 
-- Envío del aviso anual a quien lo aceptó.
 - Alta de prueba de Evidran con el cálculo ya cargado.
 
 Los refrigerantes se añadieron el 2 nov 2026, igual que en la app: kg recargados
@@ -126,13 +149,14 @@ fase 1 es marcar cada dato como aproximado.
 |---|---|
 | Página de la calculadora | `public/huella.html` |
 | Página del informe | `public/huella-informe.html` |
+| Página de baja de los avisos | `public/huella-baja.html` |
 | Cálculo (navegador y servidor) | `public/huella/calculo.js` |
 | Factores oficiales (copiados de la app) | `public/huella/factoresOficiales.js`, `public/huella/comercializadoras.js` |
 | Endpoint | `api/huella/calculadora.js` |
 | Acciones y textos de los correos | `api/huella/_acciones.js` |
 | Acceso a Supabase | `api/huella/_datos.js` |
-| Migraciones | `migraciones/huella-calculadora.sql`, `migraciones/huella-fase2.sql`, `migraciones/huella-guardar.sql` |
+| Migraciones | `migraciones/huella-calculadora.sql`, `migraciones/huella-fase2.sql`, `migraciones/huella-guardar.sql`, `migraciones/huella-aviso-anual.sql` |
 | Pruebas | `tests/huella.test.js` |
 | Copiar factores | `tools/copiar-factores-huella.mjs` |
 | Servidor local | `tools/agenda-local.mjs` (`/huella`, correos en `/_correos`) |
-| Rutas (`/huella/seguir/<enlace>` incluida), no-indexar y cron semanal | `vercel.json`, `public/sitemap.xml` |
+| Rutas (`/huella/seguir/<enlace>` y `/huella/baja/<enlace>` incluidas), no-indexar y cron diario | `vercel.json`, `public/sitemap.xml` |

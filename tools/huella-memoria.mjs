@@ -21,6 +21,15 @@ export function crearDatosHuellaMemoria(agenda = { contactos: [], setters: [] })
       return x ? copia({ ...x, huella_calculo: db.calculos.find((c) => c.id === x.calculo_id) || null }) : null;
     },
     async editarContacto(id, campos) { Object.assign(db.contactos.find((c) => c.id === id) || {}, campos); },
+    async contactoPorBaja(h) { const x = db.contactos.find((c) => h && c.baja_hash === h); return x ? copia(x) : null; },
+    async contactosSinBaja() { return copia(db.contactos.filter((c) => !c.baja_en).map(({ id, email }) => ({ id, email }))); },
+    async editarContactos(ids, campos) { for (const c of db.contactos) if (ids.includes(c.id)) Object.assign(c, campos); },
+    async pendientesAviso(anio) {
+      return copia(db.contactos
+        .filter((c) => c.acepta_novedades && c.confirmado_en && !c.baja_en && (c.aviso_anio ?? 0) < anio)
+        .sort((a, b) => a.creado_en.localeCompare(b.creado_en))
+        .map((c) => ({ id: c.id, email: c.email, empresa: c.empresa, creado_en: c.creado_en, huella_calculo: db.calculos.find((x) => x.id === c.calculo_id) || null })));
+    },
     async borrarAntiguos(antes) {
       const n = db.contactos.length;
       db.contactos = db.contactos.filter((c) => !(c.ultima_actividad < antes));

@@ -4,7 +4,7 @@
 import crypto from "node:crypto";
 import { limitador, ipDe, generarToken } from "../deck/_comun.js";
 import { escaparHtml, emailValido, texto, soloDigitos, partesMadrid } from "../agenda/_logica.js";
-import { calcular, limpiarEntrada, toneladas, porBloque, porcentaje, queFalta, PRIMER_ANIO, ULTIMO_ANIO } from "../../public/huella/calculo.js";
+import { calcular, limpiarEntrada, toneladas, porBloque, porcentaje, queFalta, versionFactores, PRIMER_ANIO, ULTIMO_ANIO } from "../../public/huella/calculo.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
@@ -62,6 +62,24 @@ const LLAMADAS = {
   no_llamar: () => "Estaba marcado como «No llamar»: no se ha añadido",
   error: () => "No se pudo añadir a la lista de llamadas: añádelo a mano",
 };
+
+// Aviso anual (fase 2): cuando la calculadora tiene los factores de un año
+// nuevo, a quien aceptó los avisos. `ultimo` = su último cálculo, si lo hizo.
+export function correoAvisoAnual({ empresa, anio, version, ultimo, enlaceCalcular, enlaceBaja }) {
+  const parrafos = [
+    "Hola:",
+    `El MITECO ha publicado los factores de emisión de ${anio} en su calculadora de huella de carbono (${escaparHtml(version)}). Ya están en la calculadora de Evidran: puedes calcular la huella de ${anio} de <strong>${escaparHtml(empresa)}</strong> con las facturas del año.`,
+    ...(ultimo ? [`Tu último cálculo, el de ${ultimo.anio}, dio <strong>${toneladas(Number(ultimo.total_kg))} t CO₂e</strong>. Con el de ${anio} tendrás las dos cifras para comparar.`] : []),
+    boton(enlaceCalcular, `Calcular mi huella de ${anio}`),
+    "Son unos minutos: los mismos consumos que la otra vez (gas, gasóleo, luz…), ahora del año nuevo. Si pides el informe, te llega con las cifras listas para el registro del MITECO.",
+    "Si llevas la ISO 14001, en Evidran la huella se calcula sola cada año con los consumos que ya registras en tus aspectos ambientales.",
+    "Un saludo,<br>El equipo de Evidran<br>evidran.com",
+  ];
+  const pieAviso =
+    `Recibes este correo porque pediste en evidran.com/huella que te avisáramos cuando el MITECO publicara factores nuevos. ` +
+    `<a href="${escaparHtml(enlaceBaja)}">Darme de baja de estos avisos</a>. Más información en <a href="https://www.evidran.com/privacidad.html">evidran.com/privacidad.html</a>.`;
+  return { asunto: `Ya están los factores de ${anio}: calcula tu huella de ${anio}`, html: cuerpoCorreo(parrafos, pieAviso) };
+}
 
 const tablaAviso = (titulo, filas) =>
   `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#16202B"><p style="margin:0 0 12px;font-weight:bold">${titulo}</p>` +
@@ -149,12 +167,20 @@ export function crearCalculadora(deps) {
     if (!deps.datos) return res.status(503).json({ error: "La calculadora no está disponible ahora mismo." });
     const ip = ipDe(req);
     if (limitado(ip)) return res.status(429).json({ error: "Demasiadas peticiones. Espera unos minutos." });
-    // Cron semanal de Vercel (vercel.json). Solo borra lo que ya debía borrarse,
-    // así que no hace falta clave; si existe CRON_SECRET, se exige.
+    // Cron diario de Vercel (vercel.json): borra lo que ya debía borrarse y
+    // manda el aviso anual a quien le toque. No hace falta clave (no hace nada
+    // que no tocara hacer); si existe CRON_SECRET, se exige.
     if (req.method === "GET") {
       if (deps.cron && req.headers.authorization !== `Bearer ${deps.cron}`) return res.status(401).json({ error: "No autorizado." });
       try {
-        return res.status(200).json({ borrados: await limpiar(deps) });
+        const borrados = await limpiar(deps);
+        let avisos = null;
+        try {
+          avisos = await enviarAvisoAnual(deps);
+        } catch (err) {
+          console.error("huella aviso anual error:", err?.message || err);
+        }
+        return res.status(200).json({ borrados, avisos });
       } catch (err) {
         console.error("huella limpieza error:", err?.message || err);
         return res.status(502).json({ error: "No se pudo limpiar." });
@@ -214,6 +240,7 @@ async function accionEnviar(deps, body, res) {
   const token = generarToken();
   await deps.datos.crearContacto({
     tipo: "informe",
+    aviso_anio: ULTIMO_ANIO,
     calculo_id: calculo.id,
     email,
     empresa,
@@ -296,6 +323,7 @@ async function accionGuardar(deps, body, res) {
   const token = generarToken();
   await deps.datos.crearContacto({
     tipo: "guardado",
+    aviso_anio: ULTIMO_ANIO,
     calculo_id: null,
     borrador,
     email,
@@ -348,13 +376,77 @@ async function accionSeguir(deps, body, res) {
   });
 }
 
+// Sirve el enlace del informe, el de «seguir» y el de baja de cada aviso
+// anual. La baja vale para todo lo que dejó con ese correo.
 async function accionBaja(deps, body, res) {
   if (!TOKEN.test(String(body.token || ""))) return res.status(404).json({ error: "Este enlace no es válido." });
-  const c = await deps.datos.contactoPorToken(hashToken(body.token));
+  const hash = hashToken(body.token);
+  const c = (await deps.datos.contactoPorToken(hash)) || (await deps.datos.contactoPorBaja(hash));
   if (!c) return res.status(404).json({ error: "Este enlace no es válido." });
   const ahora = deps.ahora().toISOString();
-  await deps.datos.editarContacto(c.id, { acepta_novedades: false, acepta_llamada: false, baja_en: ahora, ultima_actividad: ahora });
+  const correo = String(c.email || "").trim().toLowerCase();
+  const ids = (await deps.datos.contactosSinBaja()).filter((x) => String(x.email || "").trim().toLowerCase() === correo).map((x) => x.id);
+  await deps.datos.editarContactos([...new Set([c.id, ...ids])], { acepta_novedades: false, acepta_llamada: false, baja_en: ahora, ultima_actividad: ahora });
   return res.status(200).json({ ok: true });
+}
+
+// Avisos por día como mucho (el SMTP tiene tope); los demás salen al día siguiente.
+const TOPE_AVISOS_DIA = 40;
+
+// Aviso anual de factores nuevos. Le toca a quien aceptó los avisos, confirmó
+// el correo, no se ha dado de baja y aún no sabe de los factores de `anio`
+// (aviso_anio < anio). Uno por correo aunque haya dejado varios contactos.
+export async function enviarAvisoAnual(deps, { anio = ULTIMO_ANIO, tope = TOPE_AVISOS_DIA } = {}) {
+  if (!deps.correo) return { anio, enviados: 0, pendientes: 0 };
+  const filas = await deps.datos.pendientesAviso(anio);
+  const grupos = new Map();
+  for (const f of filas) {
+    const k = String(f.email || "").trim().toLowerCase();
+    if (!k) continue;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(f);
+  }
+  const base = deps.ajustes().base;
+  const avisos = deps.ajustes().avisos;
+  let enviados = 0;
+  let fallidos = 0;
+  for (const g of [...grupos.values()].slice(0, tope)) {
+    const token = generarToken();
+    const enlaceBaja = `${base}/huella/baja/${token}`;
+    const ultimo =
+      g.map((f) => f.huella_calculo).filter(Boolean).sort((a, b) => String(b.creado_en).localeCompare(String(a.creado_en)))[0] || null;
+    try {
+      await deps.correo.enviar({
+        para: g[0].email,
+        ...correoAvisoAnual({ empresa: g[0].empresa, anio, version: versionFactores(), ultimo, enlaceCalcular: `${base}/huella`, enlaceBaja }),
+        responderA: avisos || undefined,
+        lista: { unsubscribe: enlaceBaja },
+      });
+    } catch (err) {
+      fallidos++;
+      console.error("huella aviso anual a un contacto falló:", err?.code || err?.responseCode || "sin código");
+      continue;
+    }
+    await deps.datos.editarContactos(g.map((f) => f.id), { aviso_anio: anio, baja_hash: hashToken(token) });
+    enviados++;
+  }
+  const pendientes = grupos.size - enviados;
+  if (enviados && avisos) {
+    try {
+      await deps.correo.enviar({
+        para: avisos,
+        asunto: `Aviso anual de factores de ${anio}: enviado a ${enviados} ${enviados === 1 ? "contacto" : "contactos"}`,
+        html: tablaAviso(`Hoy ha salido el aviso de los factores de ${anio} de la calculadora de huella`, [
+          ["Enviados hoy", String(enviados)],
+          ["Quedan para los próximos días", String(pendientes)],
+          ["Fallidos (se reintentan mañana)", String(fallidos)],
+        ]),
+      });
+    } catch (err) {
+      console.error("huella resumen del aviso anual falló:", err?.code || err?.responseCode || "sin código");
+    }
+  }
+  return { anio, enviados, pendientes };
 }
 
 // Borra los contactos de la calculadora sin actividad en 24 meses (lo que
