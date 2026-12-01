@@ -391,6 +391,7 @@ test("abrir el enlace devuelve el formulario, confirma el correo y avisa una vez
   assert.equal(aviso.para, "demo@evidran.com");
   assert.equal(aviso.asunto, "Cálculo de huella guardado a medias: Metal SL");
   assert.match(aviso.html, /18,4 t CO₂e, provisional/, "lo que lleva: solo el gas natural");
+  assert.match(aviso.html, /Metal SL ha guardado su cálculo de huella para seguir luego y ha abierto el enlace del correo/);
   await t.llamar({ accion: "seguir", token });
   assert.equal(t.enviados.length, 2, "el aviso solo la primera vez");
   assert.equal(t.datos._db.contactos[0].visitas_informe, 2);

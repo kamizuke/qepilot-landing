@@ -94,7 +94,7 @@ export function correoAvisoContacto({ c, r, llamadas }) {
 export function correoAvisoGuardado({ c, r }) {
   return {
     asunto: `Cálculo de huella guardado a medias: ${c.empresa}`,
-    html: tablaAviso("Alguien ha guardado su cálculo de huella para seguir luego (y ha abierto el enlace del correo)", [
+    html: tablaAviso(`${escaparHtml(c.empresa)} ha guardado su cálculo de huella para seguir luego y ha abierto el enlace del correo`, [
       ["Empresa", c.empresa],
       ["Correo", c.email],
       ["Año", String(c.borrador?.anio ?? "—")],
