@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { calcular, simular, objetivo, textoCuestionario, tablasMiteco, limpiarEntrada, toneladas, gasOficial, operacion } from "../public/huella/calculo.js";
 import { COMERCIALIZADORAS } from "../public/huella/comercializadoras.js";
-import { crearCalculadora, correoInforme, hashToken, limpiar } from "../api/huella/_acciones.js";
+import { crearCalculadora, correoInforme, hashToken, limpiar, limpiarBorrador, borradorConDatos } from "../api/huella/_acciones.js";
 import { crearDatosHuellaMemoria } from "../tools/huella-memoria.mjs";
 
 // Caso validado en la app contra la calculadora oficial (47,24 t en el Excel del MITECO).
@@ -331,4 +331,106 @@ test("el texto para clientes dice «procede de», no «es los»", () => {
   const t = textoCuestionario(calcular(COOPERATIVA, COMERCIALIZADORAS), "Coop");
   assert.match(t, /La mayor parte procede de los combustibles de las instalaciones \(\d+ % del total\)\./);
   assert.doesNotMatch(t, /es los/);
+});
+
+// «Guárdalo para seguir luego» (fase 2, 1 dic 2026): el formulario a medias,
+// tal como lo dejó, con lo escrito aunque aún no sea un número.
+const A_MEDIAS = {
+  anio: 2025,
+  fijas: [{ combustible: "gas_natural", cantidad: 100800, cantidadTexto: "100.800" }],
+  vehiculos: [{ combustible: "gasoleo_a", categoria: "n1", cantidad: 0, cantidadTexto: "unos 2500" }],
+  maquinaria: [],
+  fugas: [{ gas: "", kg: 0 }],
+  electricidad: [{ comercializadora: "", gdo: "no", kwh: 0 }],
+};
+
+test("guardar a medias: pide correo y empresa, manda el enlace y no es un informe", async () => {
+  const t = montar();
+  assert.equal((await t.llamar({ accion: "guardar", borrador: A_MEDIAS })).statusCode, 400, "sin correo");
+  const vacio = { anio: 2025, fijas: [{ combustible: "gas_natural", cantidad: 0 }], electricidad: [{ comercializadora: "", gdo: "no", kwh: 0 }] };
+  const sinNada = await t.llamar({ accion: "guardar", borrador: vacio, email: "ana@metal.es", empresa: "Metal SL" });
+  assert.equal(sinNada.statusCode, 400);
+  assert.match(sinNada.body.error, /Escribe algún dato/);
+  assert.equal((await t.llamar({ accion: "guardar", borrador: { ...A_MEDIAS, anio: 1990 }, email: "ana@metal.es", empresa: "Metal SL" })).statusCode, 400);
+  // Trampa para robots: responde bien y no guarda.
+  assert.equal((await t.llamar({ accion: "guardar", borrador: A_MEDIAS, email: "a@a.es", empresa: "X", web: "spam" })).body.ok, true);
+  assert.equal(t.datos._db.contactos.length, 0);
+
+  const g = await t.llamar({ accion: "guardar", borrador: A_MEDIAS, email: "ana@metal.es", empresa: "Metal SL", novedades: true });
+  assert.deepEqual(g.body, { ok: true, correo: true });
+  const c = t.datos._db.contactos[0];
+  assert.equal(c.tipo, "guardado");
+  assert.equal(c.calculo_id, null);
+  assert.equal(c.acepta_novedades, true);
+  assert.equal(c.acepta_llamada, false);
+  assert.equal(c.borrador.vehiculos[0].cantidadTexto, "unos 2500", "se guarda lo escrito aunque aún no sea un número");
+  assert.equal(t.datos._db.calculos.length, 0, "guardar a medias no cuenta como cálculo");
+  assert.equal(t.enviados.length, 1);
+  assert.equal(t.enviados[0].para, "ana@metal.es");
+  assert.equal(t.enviados[0].asunto, "Tu cálculo de huella, guardado para seguir luego");
+  assert.match(t.enviados[0].html, /Seguir con mi cálculo/);
+  assert.match(t.enviados[0].html, /has guardado un cálculo en evidran\.com\/huella/);
+  const token = t.enviados[0].html.match(/\/huella\/seguir\/([A-Za-z0-9_-]+)/)[1];
+  assert.equal(c.token_hash, hashToken(token));
+  // El enlace de seguir no abre un informe.
+  assert.equal((await t.llamar({ accion: "informe", token })).statusCode, 404);
+});
+
+test("abrir el enlace devuelve el formulario, confirma el correo y avisa una vez", async () => {
+  const t = montar();
+  await t.llamar({ accion: "guardar", borrador: A_MEDIAS, email: "ana@metal.es", empresa: "Metal SL" });
+  const token = t.enviados[0].html.match(/\/huella\/seguir\/([A-Za-z0-9_-]+)/)[1];
+  const s = await t.llamar({ accion: "seguir", token });
+  assert.equal(s.statusCode, 200);
+  assert.equal(s.body.empresa, "Metal SL");
+  assert.equal(s.body.email, "ana@metal.es");
+  assert.equal(s.body.novedades, false);
+  assert.deepEqual(s.body.borrador.fijas, A_MEDIAS.fijas);
+  assert.ok(t.datos._db.contactos[0].confirmado_en);
+  const aviso = t.enviados.at(-1);
+  assert.equal(aviso.para, "demo@evidran.com");
+  assert.equal(aviso.asunto, "Cálculo de huella guardado a medias: Metal SL");
+  assert.match(aviso.html, /18,4 t CO₂e, provisional/, "lo que lleva: solo el gas natural");
+  await t.llamar({ accion: "seguir", token });
+  assert.equal(t.enviados.length, 2, "el aviso solo la primera vez");
+  assert.equal(t.datos._db.contactos[0].visitas_informe, 2);
+  assert.equal((await t.llamar({ accion: "seguir", token: "x".repeat(22) })).statusCode, 404);
+});
+
+test("con el enlace, guardar actualiza lo guardado sin mandar otro correo", async () => {
+  const t = montar();
+  await t.llamar({ accion: "guardar", borrador: A_MEDIAS, email: "ana@metal.es", empresa: "Metal SL" });
+  const token = t.enviados[0].html.match(/\/huella\/seguir\/([A-Za-z0-9_-]+)/)[1];
+  const nuevo = { ...A_MEDIAS, vehiculos: [{ combustible: "gasoleo_a", categoria: "n1", cantidad: 2500, cantidadTexto: "2500" }] };
+  const g = await t.llamar({ accion: "guardar", token, borrador: nuevo });
+  assert.deepEqual(g.body, { ok: true, actualizado: true });
+  assert.equal(t.datos._db.contactos.length, 1);
+  assert.equal(t.datos._db.contactos[0].borrador.vehiculos[0].cantidadTexto, "2500");
+  assert.equal(t.enviados.length, 1);
+  assert.equal((await t.llamar({ accion: "guardar", token: "x".repeat(22), borrador: nuevo })).statusCode, 404);
+  // El enlace de un informe no sirve para guardar a medias.
+  const informe = await pedirYConfirmar(t, { llamada: false });
+  assert.equal((await t.llamar({ accion: "guardar", token: informe, borrador: nuevo })).statusCode, 404);
+  // Y el de seguir sirve para darse de baja de los avisos.
+  assert.equal((await t.llamar({ accion: "baja", token })).statusCode, 200);
+  assert.ok(t.datos._db.contactos[0].baja_en);
+});
+
+test("lo guardado a medias solo lleva claves simples y textos cortos", () => {
+  const b = limpiarBorrador({
+    anio: "2025",
+    fijas: [{ combustible: "gas_natural", cantidadTexto: "x".repeat(500), "mal-clave": 1, anidado: { a: 1 }, lista: [1], aprox: true, n: Infinity }],
+    vehiculos: "no es una lista",
+    otros: [{ a: 1 }],
+    electricidad: [null, [1, 2], { comercializadora: "IBERDROLA" }],
+  });
+  assert.equal(b.anio, 2025);
+  assert.deepEqual(Object.keys(b), ["anio", "fijas", "vehiculos", "maquinaria", "fugas", "electricidad"]);
+  assert.deepEqual(b.fijas, [{ combustible: "gas_natural", cantidadTexto: "x".repeat(160), aprox: true, n: 0 }]);
+  assert.deepEqual(b.vehiculos, []);
+  assert.deepEqual(b.electricidad, [{ comercializadora: "IBERDROLA" }]);
+  assert.equal(limpiarBorrador({ anio: 2025.5 }), null);
+  assert.equal(limpiarBorrador(null), null);
+  assert.equal(borradorConDatos(b), true);
+  assert.equal(borradorConDatos(limpiarBorrador({ anio: 2025, fijas: [{ combustible: "gas_natural", cantidadTexto: "  " }] })), false);
 });

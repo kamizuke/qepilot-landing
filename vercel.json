@@ -23,6 +23,10 @@
     {
       "source": "/huella/informe/:token",
       "destination": "/huella-informe.html"
+    },
+    {
+      "source": "/huella/seguir/:token",
+      "destination": "/huella.html"
     }
   ],
   "headers": [
@@ -198,6 +202,23 @@
     },
     {
       "source": "/huella/informe/:token",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
+      "source": "/huella/seguir/:token",
       "headers": [
         {
           "key": "X-Robots-Tag",

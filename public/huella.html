@@ -153,6 +153,9 @@
   .faq-hc details { border-top: 1px solid var(--line); padding: 14px 0; }
   .faq-hc summary { font-weight: 700; cursor: pointer; }
   .faq-hc p { margin-top: 8px; color: var(--ink-soft); }
+  .enlace-hc { font: inherit; background: none; border: 0; padding: 0; color: var(--blue); font-weight: 700; text-decoration: underline; cursor: pointer; }
+  .hc .recuperado-hc { background: #ECFDF3; border-color: #B7E4C7; font-size: 15px; }
+  .hc .recuperado-hc.mal { background: #FEF3F2; border-color: #FECDCA; }
   .oculto { display: none !important; }
 </style>
 
@@ -167,6 +170,7 @@
 
 <section style="padding-top:20px">
   <div class="wrap hc">
+    <div class="tarjeta recuperado-hc oculto" id="recuperado" role="status"></div>
 
     <div class="tarjeta">
       <h2>1. Año</h2>
@@ -212,6 +216,21 @@
     <div style="text-align:center;margin-top:22px">
       <button class="btn btn-primary" id="calcular">Calcular mi huella</button>
       <div class="aviso-hc mal" id="aviso-calcular"></div>
+      <p class="ayuda" style="margin-top:8px"><span id="guardar-pregunta">¿Te falta algún dato?</span> <button class="enlace-hc" id="abrir-guardar">Guárdalo y sigue luego</button></p>
+      <div class="aviso-hc" id="aviso-guardado"></div>
+    </div>
+
+    <div class="tarjeta oculto" id="guardar">
+      <h2>Guárdalo para seguir luego</h2>
+      <p class="ayuda">Te enviamos al correo un enlace que abre la calculadora tal como la dejas ahora, con lo que aún no esté terminado. Cuando tengas los datos que te faltan, la completas y pides el informe.</p>
+      <div class="rejilla-hc" style="margin-top:6px">
+        <div><label class="lbl" for="g-email">Correo *</label><input id="g-email" type="email" autocomplete="email" maxlength="200" /></div>
+        <div><label class="lbl" for="g-empresa">Empresa *</label><input id="g-empresa" type="text" autocomplete="organization" maxlength="160" /></div>
+      </div>
+      <label class="casilla"><input type="checkbox" id="g-novedades" /> <span>Avisadme cuando el MITECO publique factores nuevos y de las novedades de Evidran.</span></label>
+      <p class="ayuda" style="margin-top:12px">Usamos tu correo para enviarte el enlace y, solo si la marcas, para lo de la casilla. Puedes darte de baja cuando quieras. Más información en la <a href="/privacidad.html" style="text-decoration:underline">política de privacidad</a>.</p>
+      <button class="btn btn-primary" id="g-enviar" style="margin-top:12px">Enviarme el enlace</button>
+      <div class="aviso-hc" id="aviso-guardar"></div>
     </div>
 
     <div id="resultado" class="oculto">
@@ -263,7 +282,7 @@
       <details><summary>¿Por qué cuenta la biomasa si es renovable?</summary><p>Su CO₂ no se suma: el MITECO lo considera neutro porque es de origen biogénico. Lo que sí cuenta es el metano y el óxido nitroso que salen al quemarla, y en calderas grandes de hueso, astilla o pellet esa parte se nota. Es el mismo criterio que la calculadora oficial.</p></details>
       <details><summary>¿Qué no incluye?</summary><p>El alcance 3: emisiones de proveedores, transporte contratado, viajes o residuos.</p></details>
       <details><summary>¿De dónde saco los kilos de refrigerante?</summary><p>De la hoja de intervención o el registro del mantenedor. Se cuenta lo que se recargó en el año: lo que se repone es lo que se había fugado. Cada gas calienta distinto, por eso cada kilo se multiplica por su potencial de calentamiento (PCA). Si tu gas no está en la lista, elige «Otro gas» y escribe el PCA de su ficha técnica.</p></details>
-      <details><summary>¿Guardáis mis consumos?</summary><p>Guardamos el cálculo sin ningún dato personal, para mejorar la herramienta. Tus datos de contacto solo si pides el informe.</p></details>
+      <details><summary>¿Guardáis mis consumos?</summary><p>Guardamos el cálculo sin ningún dato personal, para mejorar la herramienta. Tus datos de contacto, solo si pides el informe o guardas el cálculo para seguir luego.</p></details>
       <details><summary>¿Y si no tengo un dato exacto?</summary><p>Escribe tu mejor estimación y marca «aproximado»: el resultado y el informe lo indicarán.</p></details>
     </div>
 
@@ -282,6 +301,8 @@
   const estado = { fijas: [], vehiculos: [], maquinaria: [], fugas: [], electricidad: [] };
   let comercializadoras = null;
   let calculoId = null;
+  // Token del enlace «seguir» (evidran.com/huella/seguir/<token>): con él, guardar actualiza lo guardado.
+  const seguirToken = (location.pathname.match(/^\/huella\/seguir\/([A-Za-z0-9_-]{16,64})\/?$/) || [])[1] || null;
 
   // Las comercializadoras (unos 85 KB) se cargan en segundo plano.
   const cargaComercializadoras = import("/huella/comercializadoras.js").then((m) => {
@@ -468,6 +489,97 @@
     return calculoId;
   }
 
+  // «Guárdalo para seguir luego»: el formulario tal cual, también lo que aún no es un número.
+  const BLOQUES_FORM = ["fijas", "vehiculos", "maquinaria", "fugas", "electricidad"];
+  const borrador = () => JSON.parse(JSON.stringify({ anio: anioActual(), ...estado }));
+  const hayAlgoEscrito = () => BLOQUES_FORM.some((k) => estado[k].some((f) =>
+    Object.entries(f).some(([c, v]) => (c.endsWith("Texto") || c === "comercializadora" || c === "nombre" || c === "gas") && String(v ?? "").trim())));
+  const NADA_QUE_GUARDAR = "Escribe algún dato antes de guardar.";
+
+  $("abrir-guardar").addEventListener("click", async () => {
+    const aviso = $("aviso-guardado");
+    aviso.className = "aviso-hc";
+    if (!seguirToken) {
+      aviso.textContent = "";
+      $("guardar").classList.remove("oculto");
+      if (!$("g-email").value) $("g-email").value = $("f-email").value;
+      if (!$("g-empresa").value) $("g-empresa").value = $("f-empresa").value;
+      $("guardar").scrollIntoView({ behavior: "smooth", block: "start" });
+      $("g-email").focus({ preventScroll: true });
+      return;
+    }
+    if (!hayAlgoEscrito()) { aviso.className = "aviso-hc mal"; aviso.textContent = NADA_QUE_GUARDAR; return; }
+    $("abrir-guardar").disabled = true;
+    aviso.textContent = "Guardando…";
+    try {
+      await api({ accion: "guardar", token: seguirToken, borrador: borrador() });
+      aviso.className = "aviso-hc bien";
+      aviso.textContent = "Guardado. Para seguir otro día, vuelve a abrir el enlace del correo.";
+    } catch (e) {
+      aviso.className = "aviso-hc mal";
+      aviso.textContent = e.message;
+    }
+    $("abrir-guardar").disabled = false;
+  });
+
+  $("g-enviar").addEventListener("click", async () => {
+    const aviso = $("aviso-guardar");
+    aviso.className = "aviso-hc mal";
+    const email = $("g-email").value.trim(), empresa = $("g-empresa").value.trim();
+    if (!email || !empresa) { aviso.textContent = "Escribe tu correo y el nombre de la empresa."; return; }
+    if (!hayAlgoEscrito()) { aviso.textContent = NADA_QUE_GUARDAR; return; }
+    $("g-enviar").disabled = true;
+    aviso.className = "aviso-hc";
+    aviso.textContent = "Enviando…";
+    try {
+      const j = await api({ accion: "guardar", borrador: borrador(), email, empresa, novedades: $("g-novedades").checked, web: $("f-web").value });
+      if (!$("f-email").value) $("f-email").value = email;
+      if (!$("f-empresa").value) $("f-empresa").value = empresa;
+      aviso.className = "aviso-hc bien";
+      aviso.textContent = j.correo
+        ? `Guardado. Te hemos enviado un enlace a ${email}: ábrelo cuando tengas los datos y seguirás donde lo has dejado. Si cambias algo más ahora, guárdalo desde ese enlace. Si no ves el correo, mira en la carpeta de correo no deseado.`
+        : "Hemos guardado tu cálculo, pero el correo no ha salido. Escríbenos a demo@evidran.com y te enviamos el enlace.";
+    } catch (e) {
+      aviso.className = "aviso-hc mal";
+      aviso.textContent = e.message;
+      $("g-enviar").disabled = false;
+    }
+  });
+
+  // Al abrir el enlace del correo: la calculadora vuelve tal como se guardó.
+  async function recuperar() {
+    const caja = $("recuperado");
+    caja.classList.remove("oculto");
+    caja.textContent = "Recuperando tu cálculo…";
+    try {
+      const d = await api({ accion: "seguir", token: seguirToken });
+      const b = d.borrador || {};
+      if ([...$("anio").options].some((o) => Number(o.value) === b.anio)) $("anio").value = String(b.anio);
+      for (const k of BLOQUES_FORM) estado[k] = Array.isArray(b[k]) ? b[k] : [];
+      rellenarComercializadoras();
+      BLOQUES_FORM.forEach(pintar);
+      for (const [campo, valor] of [["f-email", d.email], ["f-empresa", d.empresa], ["g-email", d.email], ["g-empresa", d.empresa]]) $(campo).value = valor || "";
+      $("guardar-pregunta").textContent = "¿Aún te falta algo?";
+      $("abrir-guardar").textContent = "Guarda los cambios";
+      caja.replaceChildren(
+        el("b", null, `Hemos recuperado el cálculo que guardaste${d.empresa ? ` de ${d.empresa}` : ""}.`),
+        " Completa lo que te faltaba y pulsa «Calcular mi huella». Si lo vuelves a dejar a medias, pulsa «Guarda los cambios», debajo del botón, y lo encontrarás en este mismo enlace.");
+      if (d.novedades) {
+        const baja = el("button", { class: "enlace-hc" }, "Darme de baja de los avisos");
+        const hecho = el("span");
+        baja.addEventListener("click", async () => {
+          try { await api({ accion: "baja", token: seguirToken }); hecho.textContent = " Hecho: no te enviaremos más avisos."; baja.disabled = true; }
+          catch (e) { hecho.textContent = " " + e.message; }
+        });
+        caja.append(el("div", { class: "ayuda", style: "margin-top:8px" }, baja, hecho));
+      }
+    } catch (e) {
+      caja.classList.add("mal");
+      caja.replaceChildren(el("b", null, e.message), " Puede que se haya borrado. Puedes empezar de nuevo aquí mismo.");
+      history.replaceState(null, "", "/huella");
+    }
+  }
+
   $("calcular").addEventListener("click", async () => {
     await cargaComercializadoras;
     if (hayIlegibles()) { $("aviso-calcular").textContent = AVISO_ILEGIBLE; return; }
@@ -521,6 +633,7 @@
   estado.fijas.push(nuevaFila("fijas"));
   estado.electricidad.push(nuevaFila("electricidad"));
   ["fijas", "vehiculos", "maquinaria", "fugas", "electricidad"].forEach(pintar);
+  if (seguirToken) recuperar();
 </script>
 
 <footer>

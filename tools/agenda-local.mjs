@@ -1,5 +1,5 @@
 // Agenda, seguimiento y calculadora de huella · servidor local para probar
-// /llamadas, /cita/<token>, /huella y /huella/informe/<token> sin Supabase ni SMTP: datos en memoria y correos que no salen (se ven en
+// /llamadas, /cita/<token>, /huella, /huella/informe/<token> y /huella/seguir/<token> sin Supabase ni SMTP: datos en memoria y correos que no salen (se ven en
 // http://localhost:5188/_correos).
 //   node tools/agenda-local.mjs
 // Claves de prueba: «admin-local» (Lissette) y «setter-local» (setter).
@@ -65,7 +65,7 @@ http.createServer(async (req, res) => {
   // Las mismas cabeceras que en producción, para que la política de seguridad se pruebe aquí.
   for (const regla of CABECERAS) if (regla.source === url.pathname) for (const c of regla.headers) res.setHeader(c.key, c.value);
   const RUTAS = { "/llamadas": "/llamadas.html", "/huella": "/huella.html" };
-  let ruta = RUTAS[url.pathname] || (url.pathname.startsWith("/cita/") ? "/cita.html" : url.pathname.startsWith("/huella/informe/") ? "/huella-informe.html" : url.pathname);
+  let ruta = RUTAS[url.pathname] || (url.pathname.startsWith("/cita/") ? "/cita.html" : url.pathname.startsWith("/huella/informe/") ? "/huella-informe.html" : url.pathname.startsWith("/huella/seguir/") ? "/huella.html" : url.pathname);
   if (ruta === "/") ruta = "/llamadas.html";
   const fichero = path.join(raiz, path.normalize(decodeURIComponent(ruta)).replace(/^(\.\.[/\\])+/, ""));
   if (!fichero.startsWith(raiz) || !fs.existsSync(fichero) || fs.statSync(fichero).isDirectory()) {
