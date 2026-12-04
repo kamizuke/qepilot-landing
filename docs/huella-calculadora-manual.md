@@ -108,6 +108,14 @@ Sí/No y un comentario opcional. Una respuesta por informe
 `migraciones/huella-opinion.sql`) y aviso «Opinión de la calculadora» a
 demo@evidran.com.
 
+**¿Tenéis alguna certificación? (4 dic 2026).** Pregunta opcional de un
+clic en el informe: ISO 14001, ISO 9001, Las dos, En proceso o Ninguna
+(`huella_contacto.certificacion`; migración `migraciones/huella-certificacion.sql`).
+Se puede cambiar; solo la primera respuesta avisa a demo@evidran.com
+(«Certificación: … · empresa»). Con «En proceso» o «Ninguna», el bloque de
+la demo pasa a «¿Estáis pensando en certificaros?». El aviso de demo incluye
+la certificación.
+
 **Avisos de cifras sospechosas.** Además del mismo combustible repetido en
 instalaciones y vehículos, avisa si un combustible en kWh tiene la misma
 cifra que la luz (un hotel puso 27.201 kWh en gas y en electricidad). Y si

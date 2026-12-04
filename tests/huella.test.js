@@ -616,3 +616,21 @@ test("«¿Recomendarías esta calculadora?»: una respuesta por informe, con avi
   assert.equal(t.enviados.length, antes + 1);
   assert.equal((await t.llamar({ accion: "informe", token })).body.opinion, true);
 });
+
+test("«¿Tenéis alguna certificación?»: un clic, se puede cambiar y solo la primera avisa", async () => {
+  const t = montar();
+  const token = await pedirYConfirmar(t, { llamada: false, telefono: "" });
+  assert.equal((await t.llamar({ accion: "certificacion", token, certificacion: "iso27001" })).statusCode, 400);
+  const antes = t.enviados.length;
+  assert.equal((await t.llamar({ accion: "certificacion", token, certificacion: "proceso" })).statusCode, 200);
+  assert.equal(t.datos._db.contactos[0].certificacion, "proceso");
+  assert.equal(t.enviados.length, antes + 1);
+  assert.match(t.enviados.at(-1).asunto, /^Certificación: En proceso de certificarse · Metal SL/);
+  assert.equal(t.enviados.at(-1).responderA, "ana@metal.es");
+  await t.llamar({ accion: "certificacion", token, certificacion: "14001" });
+  assert.equal(t.datos._db.contactos[0].certificacion, "14001");
+  assert.equal(t.enviados.length, antes + 1);
+  assert.equal((await t.llamar({ accion: "informe", token })).body.certificacion, "14001");
+  await t.llamar({ accion: "demo", token });
+  assert.match(t.enviados.at(-1).html, /Certificación<\/td><td[^>]*>ISO 14001/);
+});

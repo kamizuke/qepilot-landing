@@ -121,6 +121,27 @@ export function correoAvisoContacto({ c, r, llamadas, anteriores = [], ahora }) 
   };
 }
 
+export function correoAvisoCertificacion({ c, certificacion }) {
+  const que = CERTIFICACIONES[certificacion];
+  return {
+    asunto: `Certificación: ${que} · ${c.empresa}`,
+    html: tablaAviso(`${escaparHtml(c.empresa)} ha dicho qué certificación tiene`, [
+      ["Empresa", c.empresa],
+      ["Correo", c.email],
+      ["Teléfono", c.telefono || "—"],
+      ["Certificación", que],
+      ["Acepta novedades", c.acepta_novedades ? "Sí" : "No"],
+    ]),
+  };
+}
+export const CERTIFICACIONES = {
+  "14001": "ISO 14001",
+  "9001": "ISO 9001",
+  ambas: "ISO 9001 e ISO 14001",
+  proceso: "En proceso de certificarse",
+  ninguna: "Ninguna",
+};
+
 export function correoAvisoOpinion({ c, recomendaria, comentario }) {
   return {
     asunto: `Opinión de la calculadora: ${recomendaria ? "la recomendaría" : "no la recomendaría"} · ${c.empresa}`,
@@ -143,6 +164,7 @@ export function correoAvisoDemo({ c, r }) {
       ["Correo", c.email],
       ["Teléfono", c.telefono || "—"],
       ["Huella", `${toneladas(r.total)} t CO₂e en ${r.anio} (alcance 1: ${toneladas(r.a1)} t; alcance 2: ${toneladas(r.a2)} t)`],
+      ["Certificación", c.certificacion ? CERTIFICACIONES[c.certificacion] : "No lo ha dicho"],
       ["Qué pide", "Una demo de Evidran y cómo pasar a las normas de 2026"],
       ["Cómo contestar", "Responde a este correo: le llega a quien la pide"],
     ]),
@@ -245,6 +267,8 @@ export function crearCalculadora(deps) {
           return await accionGuardar(deps, body, res);
         case "seguir":
           return await accionSeguir(deps, body, res);
+        case "certificacion":
+          return await accionCertificacion(deps, body, res);
         case "opinion":
           if (limiteEnvios(ip)) return res.status(429).json({ error: "Demasiados envíos seguidos. Espera unos minutos." });
           return await accionOpinion(deps, body, res);
@@ -354,7 +378,29 @@ async function accionInforme(deps, body, res) {
     novedades: c.acepta_novedades && !c.baja_en,
     demo: !!c.demo_pedida_en,
     opinion: !!c.opinion_en,
+    certificacion: c.certificacion || null,
   });
+}
+
+// «¿Tenéis alguna certificación?» en el informe: un clic, se puede cambiar.
+// Solo la primera respuesta avisa a Lissette (es lo que dice a quién llamar antes).
+
+async function accionCertificacion(deps, body, res) {
+  if (!TOKEN.test(String(body.token || ""))) return res.status(404).json({ error: "Este enlace no es válido." });
+  if (!Object.hasOwn(CERTIFICACIONES, String(body.certificacion))) return res.status(400).json({ error: "Elige una opción." });
+  const c = await deps.datos.contactoPorToken(hashToken(body.token));
+  if (!c || !c.huella_calculo) return res.status(404).json({ error: "Este enlace no es válido." });
+  const ahora = deps.ahora().toISOString();
+  await deps.datos.editarContacto(c.id, { certificacion: body.certificacion, ultima_actividad: ahora });
+  const avisos = deps.ajustes().avisos;
+  if (!c.certificacion && avisos && deps.correo) {
+    try {
+      await deps.correo.enviar({ para: avisos, ...correoAvisoCertificacion({ c, certificacion: body.certificacion }), responderA: c.email });
+    } catch (err) {
+      console.error("huella aviso de certificación falló:", err?.code || err?.responseCode || "sin código");
+    }
+  }
+  return res.status(200).json({ ok: true });
 }
 
 // «¿Recomendarías esta calculadora a un colega?» al final del informe. Una

@@ -125,6 +125,19 @@
       <div id="miteco"></div>
     </div>
 
+    <div class="tarjeta no-imprimir" id="cert-caja">
+      <h2>¿Tenéis alguna certificación?</h2>
+      <p class="suave peq">Opcional. Así sabremos qué te puede servir.</p>
+      <div class="fila" role="group" aria-label="Certificación">
+        <button class="boton" type="button" data-cert="14001" aria-pressed="false">ISO 14001</button>
+        <button class="boton" type="button" data-cert="9001" aria-pressed="false">ISO 9001</button>
+        <button class="boton" type="button" data-cert="ambas" aria-pressed="false">Las dos</button>
+        <button class="boton" type="button" data-cert="proceso" aria-pressed="false">En proceso</button>
+        <button class="boton" type="button" data-cert="ninguna" aria-pressed="false">Ninguna</button>
+      </div>
+      <p class="suave peq" id="cert-ok" role="status" style="margin-top:8px"></p>
+    </div>
+
     <div class="tarjeta no-imprimir" id="opinion-caja">
       <h2>¿Recomendarías esta calculadora a un colega?</h2>
       <p class="suave peq">Nos ayuda a mejorarla. Solo lo leemos nosotros.</p>
@@ -141,8 +154,8 @@
     </div>
 
     <div class="tarjeta cta">
-      <h2>¿Te ayudamos con las normas de 2026?</h2>
-      <p class="suave" style="max-width:60ch;margin:6px auto 0">La ISO 14001 y la ISO 9001 tienen edición nueva de 2026. En una demo gratuita te enseñamos cómo llevar tu sistema de gestión en Evidran y qué cambia al pasar a las nuevas normas. Además, la huella se calcula sola cada año con los consumos que ya registras.</p>
+      <h2 id="demo-titulo">¿Te ayudamos con las normas de 2026?</h2>
+      <p class="suave" id="demo-texto" style="max-width:60ch;margin:6px auto 0">La ISO 14001 y la ISO 9001 tienen edición nueva de 2026. En una demo gratuita te enseñamos cómo llevar tu sistema de gestión en Evidran y qué cambia al pasar a las nuevas normas. Además, la huella se calcula sola cada año con los consumos que ya registras.</p>
       <div class="fila no-imprimir" style="justify-content:center"><button class="boton pri" id="pedir-demo" type="button">Pide tu demo gratis</button><a class="boton" href="https://app.evidran.com/?alta=14001">Pruébalo gratis</a></div>
       <p class="no-imprimir" id="demo-ok" role="status" style="margin-top:8px;font-weight:700"></p>
       <p class="suave peq no-imprimir" style="margin-top:8px">O escríbenos a <a href="mailto:demo@evidran.com">demo@evidran.com</a>.</p>
@@ -228,6 +241,7 @@
     $("cuestionario").textContent = textoCuestionario(r, d.empresa);
     if (d.demo) demoPedida();
     if (d.opinion) opinionDada();
+    if (d.certificacion) marcarCert(d.certificacion);
 
     $("miteco").replaceChildren(...tablasMiteco(r).map((t) => {
       const filasTexto = t.filas.map((f) => f.join("\t")).join("\n");
@@ -262,6 +276,25 @@
     try { await api({ accion: "demo" }); demoPedida(); }
     catch (e) { b.disabled = false; b.textContent = "Pide tu demo gratis"; $("demo-ok").textContent = e.message; }
   });
+
+  // Sin certificación, la demo habla de empezar, no de pasar a 2026.
+  const DEMO_TEXTOS = {
+    normas: ["¿Te ayudamos con las normas de 2026?", "La ISO 14001 y la ISO 9001 tienen edición nueva de 2026. En una demo gratuita te enseñamos cómo llevar tu sistema de gestión en Evidran y qué cambia al pasar a las nuevas normas. Además, la huella se calcula sola cada año con los consumos que ya registras."],
+    empezar: ["¿Estáis pensando en certificaros?", "En una demo gratuita te enseñamos cómo montar tu sistema de gestión en Evidran desde el principio, ya con las normas ISO 14001 e ISO 9001 de 2026. Además, la huella se calcula sola cada año con los consumos que registres."],
+  };
+  function marcarCert(valor) {
+    document.querySelectorAll("[data-cert]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.cert === valor)));
+    const [titulo, texto] = DEMO_TEXTOS[valor === "proceso" || valor === "ninguna" ? "empezar" : "normas"];
+    $("demo-titulo").textContent = titulo;
+    $("demo-texto").textContent = texto;
+  }
+  document.querySelectorAll("[data-cert]").forEach((b) => b.addEventListener("click", async () => {
+    const anterior = document.querySelector('[data-cert][aria-pressed="true"]')?.dataset.cert || null;
+    marcarCert(b.dataset.cert);
+    $("cert-ok").textContent = "";
+    try { await api({ accion: "certificacion", certificacion: b.dataset.cert }); $("cert-ok").textContent = "Gracias, anotado."; }
+    catch (e) { marcarCert(anterior); $("cert-ok").textContent = e.message; }
+  }));
 
   let voto = null;
   function opinionDada() {
