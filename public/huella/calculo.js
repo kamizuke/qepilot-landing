@@ -303,12 +303,30 @@ export function calcular(entrada, comercializadoras) {
       kg: kwh * factor,
       aprox: !!e.aprox,
       celdas: [nombre, gdo.miteco],
+      nota: notaGdo(gdo.value),
     });
   }
   avisos.push(...repetidas(partidas));
   const a1 = partidas.filter((p) => p.alcance === 1).reduce((s, p) => s + p.kg, 0);
   const a2 = partidas.filter((p) => p.alcance === 2).reduce((s, p) => s + p.kg, 0);
-  return { anio, partidas, avisos, faltan, parcial: faltan.length > 0, a1, a2, total: a1 + a2, aproximado: partidas.some((p) => p.aprox) };
+  return {
+    anio, partidas, avisos, faltan, parcial: faltan.length > 0, a1, a2, total: a1 + a2,
+    aproximado: partidas.some((p) => p.aprox),
+    todoAproximado: partidas.length > 0 && partidas.every((p) => p.aprox),
+  };
+}
+
+/** Por qué la luz con garantía de origen lleva ese factor, y qué guardar para demostrarlo. */
+function notaGdo(gdo) {
+  if (gdo === "renovable") return "Cuenta 0 porque la comercializadora garantiza que esta electricidad es renovable (garantía de origen). Guarda el certificado de garantía de origen: es lo que pedirá un auditor o un cliente.";
+  if (gdo === "cogeneracion") return "Lleva el factor de la cogeneración de alta eficiencia porque la comercializadora lo garantiza (garantía de origen). Guarda el certificado de garantía de origen: es lo que pedirá un auditor o un cliente.";
+  return null;
+}
+
+/** «Los consumos son aproximados.» si lo son todos; «Parte de…» si solo algunos. */
+export function notaAproximado(r, palabra = "aproximados") {
+  if (r.todoAproximado) return `Los consumos son ${palabra}.`;
+  return r.aproximado ? `Parte de los consumos son ${palabra}.` : "";
 }
 
 // Nota ** de la pestaña 3 de la calculadora oficial: su factor de biomasa
@@ -457,8 +475,14 @@ export function textoCuestionario(r, empresa) {
     `${r.parcial ? "Resultado parcial" : "Resultado"}: ${toneladas(r.total)} t CO₂e (alcance 1: ${toneladas(r.a1)} t; alcance 2: ${toneladas(r.a2)} t).`,
   ];
   if (r.parcial) partes.push(`Esta cifra no incluye ${queFalta(r)}, pendiente de completar.`);
-  if (principal) partes.push(`La mayor parte procede de ${principal.ambito} (${porcentaje(principal.kg, r.total)} % del total).`);
-  if (r.aproximado) partes.push("Parte de los consumos son estimaciones.");
+  if (principal && principal.kg > 0) {
+    const pct = porcentaje(principal.kg, r.total);
+    partes.push(principal.kg === r.total ? `Todo procede de ${principal.ambito}.` : `La mayor parte procede de ${principal.ambito} (${pct} % del total).`);
+  }
+  const gdo = r.partidas.filter((p) => p.bloque === "electricidad" && p.factor === 0);
+  if (gdo.length && r.a2 === 0) partes.push("El alcance 2 es 0 porque la electricidad tiene garantía de origen renovable.");
+  const aprox = notaAproximado(r, "estimaciones");
+  if (aprox) partes.push(aprox);
   partes.push("No incluye el alcance 3 (emisiones indirectas de la cadena de valor).");
   return partes.join(" ");
 }

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import crypto from "node:crypto";
 import assert from "node:assert/strict";
-import { calcular, simular, objetivo, textoCuestionario, tablasMiteco, limpiarEntrada, toneladas, gasOficial, operacion } from "../public/huella/calculo.js";
+import { calcular, simular, objetivo, textoCuestionario, tablasMiteco, limpiarEntrada, toneladas, gasOficial, operacion, notaAproximado } from "../public/huella/calculo.js";
 import { COMERCIALIZADORAS } from "../public/huella/comercializadoras.js";
 import { crearCalculadora, correoInforme, hashToken, limpiar, limpiarBorrador, borradorConDatos, enviarAvisoAnual } from "../api/huella/_acciones.js";
 import { montarMensaje } from "../api/agenda/_correo.js";
@@ -516,4 +516,32 @@ test("los contactos nuevos ya conocen los factores de la calculadora; el correo 
   const m = montarMensaje({ remitente: "app@evidran.com", para: "a@a.es", asunto: "x", html: "<p>x</p>", lista: { unsubscribe: "https://www.evidran.com/huella/baja/abc" } });
   assert.deepEqual(m.list, { unsubscribe: "https://www.evidran.com/huella/baja/abc" });
   assert.equal(montarMensaje({ remitente: "a@a.es", para: "b@b.es", asunto: "x", html: "x" }).list, undefined);
+});
+
+// 4 dic 2026, hotel: una sola fuente de alcance 1, luz con garantía de origen renovable, todo aproximado.
+test("una sola fuente, garantía de origen renovable y todo aproximado: textos claros", () => {
+  const r = calcular({ anio: 2025, fijas: [{ combustible: "gas_natural", cantidad: 2870, aprox: true }], vehiculos: [], maquinaria: [], fugas: [],
+    electricidad: [{ comercializadora: "", gdo: "renovable", kwh: 27201, aprox: true }] }, COMERCIALIZADORAS);
+  assert.equal(r.todoAproximado, true);
+  assert.equal(notaAproximado(r), "Los consumos son aproximados.");
+  const luz = r.partidas.find((p) => p.bloque === "electricidad");
+  assert.match(luz.nota, /garantía de origen/);
+  assert.match(luz.nota, /certificado/);
+  const t = textoCuestionario(r, "Hotel");
+  assert.match(t, /Todo procede de los combustibles de las instalaciones\./);
+  assert.doesNotMatch(t, /mayor parte/);
+  assert.match(t, /El alcance 2 es 0 porque la electricidad tiene garantía de origen renovable\./);
+  assert.match(t, /Los consumos son estimaciones\./);
+});
+
+test("solo parte aproximada: «Parte de los consumos»; sin garantía de origen no hay nota", () => {
+  const r = calcular({ anio: 2025, fijas: [{ combustible: "gas_natural", cantidad: 1000, aprox: true }, { combustible: "propano", cantidad: 500 }],
+    vehiculos: [], maquinaria: [], fugas: [], electricidad: [{ comercializadora: "", gdo: "no", kwh: 1000 }] }, COMERCIALIZADORAS);
+  assert.equal(r.todoAproximado, false);
+  assert.equal(notaAproximado(r), "Parte de los consumos son aproximados.");
+  assert.equal(r.partidas.find((p) => p.bloque === "electricidad").nota, null);
+  const t = textoCuestionario(r, "X");
+  assert.match(t, /La mayor parte procede de/);
+  assert.doesNotMatch(t, /alcance 2 es 0/);
+  assert.equal(notaAproximado(calcular({ ...r, anio: 2025, fijas: [{ combustible: "gas_natural", cantidad: 1000 }], electricidad: [] }, COMERCIALIZADORAS)), "");
 });

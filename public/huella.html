@@ -295,7 +295,7 @@
 </section>
 
 <script type="module">
-  import { PRIMER_ANIO, ULTIMO_ANIO, BLOQUES, COMBUSTIBLES, BIOMASAS, GDO, GASES, GAS_OTRO, usosDe, calcular, operacion, toneladas, porcentaje, porcentajeTexto, versionFactores } from "/huella/calculo.js";
+  import { PRIMER_ANIO, ULTIMO_ANIO, BLOQUES, COMBUSTIBLES, BIOMASAS, GDO, GASES, GAS_OTRO, usosDe, calcular, operacion, toneladas, porcentaje, porcentajeTexto, versionFactores, notaAproximado } from "/huella/calculo.js";
 
   const $ = (id) => document.getElementById(id);
   const estado = { fijas: [], vehiculos: [], maquinaria: [], fugas: [], electricidad: [] };
@@ -465,7 +465,7 @@
           p.nota ? el("div", { class: "operacion" }, p.nota) : null),
         el("td", { class: "n" }, toneladas(p.kg)),
         el("td", { class: "n" }, porcentajeTexto(p.kg, r.total)))));
-    $("r-aprox").textContent = r.aproximado ? "Parte de los consumos son aproximados." : "";
+    $("r-aprox").textContent = notaAproximado(r);
     $("r-origen").textContent = `Factores: calculadora de huella de organización del MITECO (${versionFactores()}).`;
     return r;
   }

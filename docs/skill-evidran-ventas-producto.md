@@ -322,7 +322,7 @@ para las demás.
   técnico sigue aportando. Aviso **anti-huérfanas** si nadie la recoge.
 - **Hilo de preguntas de vuelta:** calidad pregunta al técnico («¿en qué turno
   pasó?») sin traspasar la NC; él responde desde la suya.
-- **Aviso al operario cuando su expediente se cierra** (en la app, opcional por
+- **Aviso a quien lo registró cuando su expediente se cierra** (en la app, opcional por
   organización, desactivado por defecto): evidencia de comunicación interna (7.4) y
   toma de conciencia (7.3).
 - **Control de concurrencia** (avisa si otro guardó antes), **chincheta** para

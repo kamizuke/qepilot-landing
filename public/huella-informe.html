@@ -136,7 +136,7 @@
 </div>
 
 <script type="module">
-  import { calcular, simular, objetivo, textoCuestionario, tablasMiteco, toneladas, porcentaje, porcentajeTexto, versionFactores, ORIGEN } from "/huella/calculo.js";
+  import { calcular, simular, objetivo, textoCuestionario, tablasMiteco, toneladas, porcentaje, porcentajeTexto, versionFactores, notaAproximado, ORIGEN } from "/huella/calculo.js";
   import { COMERCIALIZADORAS } from "/huella/comercializadoras.js";
 
   const $ = (id) => document.getElementById(id);
@@ -192,7 +192,7 @@
       el("td", { class: "n" }, p.bloque === "fugas" ? `PCA ${p.factor.toLocaleString("es-ES", { maximumFractionDigits: 3 })}` : `${p.factor.toLocaleString("es-ES", { maximumFractionDigits: 7 })} kg/${p.unidad}`),
       el("td", { class: "n" }, toneladas(p.kg)),
       el("td", { class: "n" }, porcentajeTexto(p.kg, r.total)))));
-    $("nota-aprox").textContent = [...r.avisos, r.aproximado ? "Parte de los consumos son aproximados." : ""].filter(Boolean).join(" ");
+    $("nota-aprox").textContent = [...r.avisos, notaAproximado(r)].filter(Boolean).join(" ");
 
     const { escenarios } = simular(d.entrada, COMERCIALIZADORAS);
     $("escenarios").replaceChildren(...(escenarios.length ? escenarios.map((e) => el("tr", null,

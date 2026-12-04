@@ -96,7 +96,7 @@ export function correoAvisoContacto({ c, r, llamadas }) {
     ["Huella", `${toneladas(r.total)} t CO₂e en ${r.anio} (alcance 1: ${toneladas(r.a1)} t; alcance 2: ${toneladas(r.a2)} t)`],
     ...(r.parcial ? [["Resultado parcial", `No incluye ${queFalta(r)}`]] : []),
     ["Fuente principal", principal ? `${principal.ambito} (${porcentaje(principal.kg, r.total)} %)` : "—"],
-    ["Estimado", r.aproximado ? "Sí, en parte" : "No"],
+    ["Estimado", r.todoAproximado ? "Sí, todo" : r.aproximado ? "Sí, en parte" : "No"],
     ["Acepta novedades", c.acepta_novedades ? "Sí" : "No"],
     ["Acepta que le llamen", c.acepta_llamada ? "Sí" : "No"],
   ];
