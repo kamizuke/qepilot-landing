@@ -306,7 +306,7 @@ export function calcular(entrada, comercializadoras) {
       nota: notaGdo(gdo.value),
     });
   }
-  avisos.push(...repetidas(partidas));
+  avisos.push(...repetidas(partidas), ...igualQueLaLuz(partidas));
   const a1 = partidas.filter((p) => p.alcance === 1).reduce((s, p) => s + p.kg, 0);
   const a2 = partidas.filter((p) => p.alcance === 2).reduce((s, p) => s + p.kg, 0);
   return {
@@ -356,6 +356,24 @@ function repetidas(partidas) {
       const nombre = COMBUSTIBLES[g[0].combustible].nombre;
       return `Has puesto ${cuanto(g[0].cantidad, g[0].unidad)} de ${nombre[0].toLowerCase() + nombre.slice(1)} ${donde}. Si es el mismo consumo, déjalo en un solo sitio para no contarlo dos veces.`;
     });
+}
+
+/**
+ * Un combustible en kWh con la misma cifra que la luz (4 dic 2026: un hotel
+ * puso 27.201 kWh en gas natural y en electricidad). Son facturas distintas:
+ * casi siempre es la cifra de una copiada en la otra.
+ */
+function igualQueLaLuz(partidas) {
+  const luz = new Set(partidas.filter((p) => p.bloque === "electricidad").map((p) => p.cantidad));
+  const vistos = new Set();
+  const avisos = [];
+  for (const p of partidas) {
+    if (!p.combustible || p.unidad !== "kWh" || !luz.has(p.cantidad) || vistos.has(`${p.combustible}|${p.cantidad}`)) continue;
+    vistos.add(`${p.combustible}|${p.cantidad}`);
+    const nombre = COMBUSTIBLES[p.combustible].nombre;
+    avisos.push(`Has puesto ${cuanto(p.cantidad, p.unidad)} en ${nombre[0].toLowerCase() + nombre.slice(1)} y en electricidad. Son facturas distintas: comprueba que no has copiado la cifra de una en la otra.`);
+  }
+  return avisos;
 }
 
 /** «3 kg» · «100.800 kWh» */

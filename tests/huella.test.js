@@ -574,3 +574,45 @@ test("demo: si el aviso no sale, no se marca como pedida y se puede reintentar",
   assert.equal((await t.llamar({ accion: "demo", token })).statusCode, 502);
   assert.equal(t.datos._db.contactos[0].demo_pedida_en, undefined);
 });
+
+test("misma cifra en gas y en luz: avisa (4 dic, hotel); cifras distintas, no", () => {
+  const base = { anio: 2025, vehiculos: [], maquinaria: [], fugas: [], electricidad: [{ comercializadora: "", gdo: "renovable", kwh: 27201 }] };
+  const r = calcular({ ...base, fijas: [{ combustible: "gas_natural", cantidad: 27201 }] }, COMERCIALIZADORAS);
+  assert.ok(r.avisos.some((a) => /^Has puesto 27\.201 kWh en gas natural y en electricidad\./.test(a)));
+  assert.equal(r.parcial, false);
+  const otra = calcular({ ...base, fijas: [{ combustible: "gas_natural", cantidad: 2870 }] }, COMERCIALIZADORAS);
+  assert.equal(otra.avisos.length, 0);
+});
+
+test("si el mismo correo vuelve a pedir informe, el aviso dice que no es un contacto nuevo", async () => {
+  const t = montar();
+  await pedirYConfirmar(t, { llamada: false, telefono: "" });
+  assert.match(t.enviados.at(-1).asunto, /^Nuevo contacto de la calculadora: Metal SL/);
+  t.datos._db.contactos[0].creado_en = "2026-10-30T08:05:00Z";
+  await pedirYConfirmar(t, { llamada: false, telefono: "", empresa: "Metal" });
+  const aviso = t.enviados.at(-1);
+  assert.match(aviso.asunto, /^Vuelve a calcular: Metal/);
+  assert.match(aviso.html, /Ya había escrito antes/);
+  assert.match(aviso.html, /pidió otro informe con este correo \(informe hoy a las 09:05\)/);
+});
+
+test("«¿Recomendarías esta calculadora?»: una respuesta por informe, con aviso y comentario", async () => {
+  const t = montar();
+  const token = await pedirYConfirmar(t, { llamada: false, telefono: "" });
+  assert.equal((await t.llamar({ accion: "opinion", token })).statusCode, 400);
+  const antes = t.enviados.length;
+  const r = await t.llamar({ accion: "opinion", token, recomendaria: true, comentario: "  Muy útil;\n faltan   los refrigerantes  " });
+  assert.equal(r.statusCode, 200);
+  const c = t.datos._db.contactos[0];
+  assert.equal(c.recomendaria, true);
+  assert.equal(c.opinion, "Muy útil; faltan los refrigerantes");
+  assert.ok(c.opinion_en);
+  const aviso = t.enviados.at(-1);
+  assert.equal(t.enviados.length, antes + 1);
+  assert.match(aviso.asunto, /^Opinión de la calculadora: la recomendaría · Metal SL/);
+  assert.equal(aviso.responderA, "ana@metal.es");
+  assert.equal((await t.llamar({ accion: "opinion", token, recomendaria: false })).body.ya, true);
+  assert.equal(t.datos._db.contactos[0].recomendaria, true);
+  assert.equal(t.enviados.length, antes + 1);
+  assert.equal((await t.llamar({ accion: "informe", token })).body.opinion, true);
+});

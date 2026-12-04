@@ -16,6 +16,11 @@ export function crearDatosHuella(env) {
       const filas = await rest(env, "huella_contacto", { method: "POST", body: fila, headers: { Prefer: "return=representation" } });
       return filas?.[0];
     },
+    // Otros contactos del mismo correo (sin distinguir mayúsculas).
+    async contactosPorCorreo(email) {
+      const k = String(email || "").trim().toLowerCase().replace(/([\\%_])/g, "\\$1");
+      return (await rest(env, `huella_contacto?email=ilike.${encodeURIComponent(k)}&select=id,tipo,creado_en&order=creado_en.asc&limit=50`)) || [];
+    },
     async contactoPorToken(hash) {
       const filas = await rest(env, `huella_contacto?token_hash=eq.${hash}&select=*,huella_calculo(*)`);
       return filas?.[0] || null;

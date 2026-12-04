@@ -87,9 +87,23 @@ const tablaAviso = (titulo, filas) =>
     .map(([k, v]) => `<tr><td style="padding:4px 14px 4px 0;color:#5B6675">${k}</td><td style="padding:4px 0">${escaparHtml(v)}</td></tr>`)
     .join("")}</table></div>`;
 
-export function correoAvisoContacto({ c, r, llamadas }) {
+// «hoy a las 13:18» · «el 2 de diciembre a las 9:05» (hora de Madrid).
+function cuandoMadrid(iso, ahora) {
+  const p = partesMadrid(new Date(iso));
+  const hoy = partesMadrid(ahora || new Date());
+  if (p.fecha === hoy.fecha) return `hoy a las ${p.hora}`;
+  const [, m, d] = p.fecha.split("-").map(Number);
+  return `el ${d} de ${MESES[m - 1]} a las ${p.hora}`;
+}
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+export function correoAvisoContacto({ c, r, llamadas, anteriores = [], ahora }) {
   const principal = porBloque(r)[0];
+  const repite = anteriores.length > 0;
   const filas = [
+    ...(repite
+      ? [["Ya había escrito antes", `Sí: ${anteriores.length === 1 ? "pidió otro informe" : `${anteriores.length} veces`} con este correo (${anteriores.map((a) => `${a.tipo === "guardado" ? "guardó un cálculo" : "informe"} ${cuandoMadrid(a.creado_en, ahora)}`).join("; ")}). No es un contacto nuevo: ha vuelto a calcular.`]]
+      : []),
     ["Empresa", c.empresa],
     ["Correo", c.email],
     ["Teléfono", c.telefono || "—"],
@@ -102,8 +116,20 @@ export function correoAvisoContacto({ c, r, llamadas }) {
   ];
   if (llamadas) filas.push(["Lista de llamadas", LLAMADAS[llamadas.estado](llamadas)]);
   return {
-    asunto: `Nuevo contacto de la calculadora: ${c.empresa} · ${toneladas(r.total)} t`,
-    html: tablaAviso("Nuevo contacto de la calculadora de huella", filas),
+    asunto: `${repite ? "Vuelve a calcular" : "Nuevo contacto de la calculadora"}: ${c.empresa} · ${toneladas(r.total)} t`,
+    html: tablaAviso(repite ? "Un contacto de la calculadora ha vuelto a calcular" : "Nuevo contacto de la calculadora de huella", filas),
+  };
+}
+
+export function correoAvisoOpinion({ c, recomendaria, comentario }) {
+  return {
+    asunto: `Opinión de la calculadora: ${recomendaria ? "la recomendaría" : "no la recomendaría"} · ${c.empresa}`,
+    html: tablaAviso(`${escaparHtml(c.empresa)} ha dado su opinión sobre la calculadora de huella`, [
+      ["Empresa", c.empresa],
+      ["Correo", c.email],
+      ["¿La recomendaría?", recomendaria ? "Sí" : "No"],
+      ["Comentario", comentario || "—"],
+    ]),
   };
 }
 
@@ -219,6 +245,9 @@ export function crearCalculadora(deps) {
           return await accionGuardar(deps, body, res);
         case "seguir":
           return await accionSeguir(deps, body, res);
+        case "opinion":
+          if (limiteEnvios(ip)) return res.status(429).json({ error: "Demasiados envíos seguidos. Espera unos minutos." });
+          return await accionOpinion(deps, body, res);
         case "demo":
           if (limiteEnvios(ip)) return res.status(429).json({ error: "Demasiados envíos seguidos. Espera unos minutos." });
           return await accionDemo(deps, body, res);
@@ -308,7 +337,13 @@ async function accionInforme(deps, body, res) {
   const avisos = deps.ajustes().avisos;
   if (primera && avisos && deps.correo) {
     try {
-      await deps.correo.enviar({ para: avisos, ...correoAvisoContacto({ c, r, llamadas }) });
+      let anteriores = [];
+      try {
+        anteriores = (await deps.datos.contactosPorCorreo(c.email)).filter((x) => x.id !== c.id && String(x.creado_en) < String(c.creado_en));
+      } catch (err) {
+        console.error("huella contactos anteriores:", err?.message || err);
+      }
+      await deps.correo.enviar({ para: avisos, ...correoAvisoContacto({ c, r, llamadas, anteriores, ahora: deps.ahora() }) });
     } catch (err) {
       console.error("huella aviso falló:", err?.code || err?.responseCode || "sin código");
     }
@@ -318,7 +353,30 @@ async function accionInforme(deps, body, res) {
     entrada: c.huella_calculo.entrada,
     novedades: c.acepta_novedades && !c.baja_en,
     demo: !!c.demo_pedida_en,
+    opinion: !!c.opinion_en,
   });
+}
+
+// «¿Recomendarías esta calculadora a un colega?» al final del informe. Una
+// respuesta por informe; se avisa a Lissette con el voto y el comentario.
+async function accionOpinion(deps, body, res) {
+  if (!TOKEN.test(String(body.token || ""))) return res.status(404).json({ error: "Este enlace no es válido." });
+  if (typeof body.recomendaria !== "boolean") return res.status(400).json({ error: "Elige sí o no." });
+  const c = await deps.datos.contactoPorToken(hashToken(body.token));
+  if (!c || !c.huella_calculo) return res.status(404).json({ error: "Este enlace no es válido." });
+  if (c.opinion_en) return res.status(200).json({ ok: true, ya: true });
+  const comentario = texto(body.comentario, 1000) || null;
+  const ahora = deps.ahora().toISOString();
+  await deps.datos.editarContacto(c.id, { recomendaria: body.recomendaria, opinion: comentario, opinion_en: ahora, ultima_actividad: ahora });
+  const avisos = deps.ajustes().avisos;
+  if (avisos && deps.correo) {
+    try {
+      await deps.correo.enviar({ para: avisos, ...correoAvisoOpinion({ c, recomendaria: body.recomendaria, comentario }), responderA: c.email });
+    } catch (err) {
+      console.error("huella aviso de opinión falló:", err?.code || err?.responseCode || "sin código");
+    }
+  }
+  return res.status(200).json({ ok: true });
 }
 
 // «Pide tu demo gratis» desde el informe: un clic. Ya tenemos su correo

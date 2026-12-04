@@ -102,6 +102,18 @@ no se anota y la persona ve el error para volver a intentarlo. Migración:
 `migraciones/huella-demo.sql`. En la calculadora, el mismo ofrecimiento es un
 enlace de correo, porque ahí aún no hay correo.
 
+**¿Recomendarías esta calculadora? (4 dic 2026).** Al final del informe:
+Sí/No y un comentario opcional. Una respuesta por informe
+(`recomendaria`, `opinion`, `opinion_en` en huella_contacto; migración
+`migraciones/huella-opinion.sql`) y aviso «Opinión de la calculadora» a
+demo@evidran.com.
+
+**Avisos de cifras sospechosas.** Además del mismo combustible repetido en
+instalaciones y vehículos, avisa si un combustible en kWh tiene la misma
+cifra que la luz (un hotel puso 27.201 kWh en gas y en electricidad). Y si
+el mismo correo vuelve a pedir informe, el aviso a demo@evidran.com se
+titula «Vuelve a calcular» y dice cuándo pidió el anterior.
+
 El cálculo da exactamente lo mismo que el apartado de huella de la app (caso
 de prueba: 47,2 t, validado contra el Excel del MITECO con un 0,085 %).
 

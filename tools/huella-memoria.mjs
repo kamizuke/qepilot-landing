@@ -16,6 +16,10 @@ export function crearDatosHuellaMemoria(agenda = { contactos: [], setters: [] })
       db.contactos.push(x);
       return copia(x);
     },
+    async contactosPorCorreo(email) {
+      const k = String(email || "").trim().toLowerCase();
+      return copia(db.contactos.filter((c) => String(c.email || "").trim().toLowerCase() === k).map(({ id, tipo, creado_en }) => ({ id, tipo, creado_en })));
+    },
     async contactoPorToken(h) {
       const x = db.contactos.find((c) => c.token_hash === h);
       return x ? copia({ ...x, huella_calculo: db.calculos.find((c) => c.id === x.calculo_id) || null }) : null;

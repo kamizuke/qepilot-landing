@@ -48,6 +48,7 @@
   .pestana b { display: block; font-size: 14.5px; }
   .cta { text-align: center; }
   .oculto { display: none !important; }
+  .boton[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
   @media print {
     body { background: #fff; }
     .no-imprimir { display: none !important; }
@@ -122,6 +123,21 @@
       <h2>Cifras para la calculadora del MITECO</h2>
       <p class="suave peq">Descarga la calculadora de huella de organización (alcance 1+2) en la web del MITECO, pon el año en la pestaña 1 y copia cada fila en su pestaña. Los nombres son los de sus desplegables.</p>
       <div id="miteco"></div>
+    </div>
+
+    <div class="tarjeta no-imprimir" id="opinion-caja">
+      <h2>¿Recomendarías esta calculadora a un colega?</h2>
+      <p class="suave peq">Nos ayuda a mejorarla. Solo lo leemos nosotros.</p>
+      <div id="opinion-form">
+        <div class="fila" role="group" aria-label="¿La recomendarías?">
+          <button class="boton" type="button" data-voto="si" aria-pressed="false">Sí</button>
+          <button class="boton" type="button" data-voto="no" aria-pressed="false">No</button>
+        </div>
+        <label class="suave peq" for="opinion-texto" style="display:block;margin-top:12px">¿Qué mejorarías o qué te ha faltado? (opcional)</label>
+        <textarea id="opinion-texto" rows="3" maxlength="1000" style="width:100%;margin-top:6px;font:inherit;padding:10px;border:1.5px solid var(--line);border-radius:11px;box-sizing:border-box"></textarea>
+        <div class="fila"><button class="boton pri" type="button" id="opinion-enviar" disabled>Enviar</button></div>
+      </div>
+      <p id="opinion-ok" role="status" style="margin-top:8px;font-weight:700"></p>
     </div>
 
     <div class="tarjeta cta">
@@ -211,6 +227,7 @@
 
     $("cuestionario").textContent = textoCuestionario(r, d.empresa);
     if (d.demo) demoPedida();
+    if (d.opinion) opinionDada();
 
     $("miteco").replaceChildren(...tablasMiteco(r).map((t) => {
       const filasTexto = t.filas.map((f) => f.join("\t")).join("\n");
@@ -244,6 +261,23 @@
     b.textContent = "Enviando…";
     try { await api({ accion: "demo" }); demoPedida(); }
     catch (e) { b.disabled = false; b.textContent = "Pide tu demo gratis"; $("demo-ok").textContent = e.message; }
+  });
+
+  let voto = null;
+  function opinionDada() {
+    $("opinion-form").classList.add("oculto");
+    $("opinion-ok").textContent = "Gracias por tu opinión.";
+  }
+  document.querySelectorAll("[data-voto]").forEach((b) => b.addEventListener("click", () => {
+    voto = b.dataset.voto;
+    document.querySelectorAll("[data-voto]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    $("opinion-enviar").disabled = false;
+  }));
+  $("opinion-enviar").addEventListener("click", async () => {
+    const b = $("opinion-enviar");
+    b.disabled = true;
+    try { await api({ accion: "opinion", recomendaria: voto === "si", comentario: $("opinion-texto").value }); opinionDada(); }
+    catch (e) { b.disabled = false; $("opinion-ok").textContent = e.message; }
   });
 
   $("pdf").addEventListener("click", () => window.print());
