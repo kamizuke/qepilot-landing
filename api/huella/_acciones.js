@@ -107,6 +107,22 @@ export function correoAvisoContacto({ c, r, llamadas }) {
   };
 }
 
+// Aviso a Lissette cuando alguien pulsa «Pide tu demo gratis» en su informe.
+// Responder a este correo le escribe directamente a quien la pide.
+export function correoAvisoDemo({ c, r }) {
+  return {
+    asunto: `Pide una demo: ${c.empresa}`,
+    html: tablaAviso(`${escaparHtml(c.empresa)} ha pedido una demo gratuita desde su informe de huella`, [
+      ["Empresa", c.empresa],
+      ["Correo", c.email],
+      ["Teléfono", c.telefono || "—"],
+      ["Huella", `${toneladas(r.total)} t CO₂e en ${r.anio} (alcance 1: ${toneladas(r.a1)} t; alcance 2: ${toneladas(r.a2)} t)`],
+      ["Qué pide", "Una demo de Evidran y cómo pasar a las normas de 2026"],
+      ["Cómo contestar", "Responde a este correo: le llega a quien la pide"],
+    ]),
+  };
+}
+
 // Aviso a Lissette cuando quien guardó a medias abre el enlace por primera vez
 // (correo confirmado). `r` es lo que da lo que lleva escrito: provisional.
 export function correoAvisoGuardado({ c, r }) {
@@ -203,6 +219,9 @@ export function crearCalculadora(deps) {
           return await accionGuardar(deps, body, res);
         case "seguir":
           return await accionSeguir(deps, body, res);
+        case "demo":
+          if (limiteEnvios(ip)) return res.status(429).json({ error: "Demasiados envíos seguidos. Espera unos minutos." });
+          return await accionDemo(deps, body, res);
         case "baja":
           return await accionBaja(deps, body, res);
         default:
@@ -298,7 +317,30 @@ async function accionInforme(deps, body, res) {
     empresa: c.empresa,
     entrada: c.huella_calculo.entrada,
     novedades: c.acepta_novedades && !c.baja_en,
+    demo: !!c.demo_pedida_en,
   });
+}
+
+// «Pide tu demo gratis» desde el informe: un clic. Ya tenemos su correo
+// (confirmado al abrir el informe), así que basta con avisar a Lissette una vez.
+async function accionDemo(deps, body, res) {
+  if (!TOKEN.test(String(body.token || ""))) return res.status(404).json({ error: "Este enlace no es válido." });
+  const c = await deps.datos.contactoPorToken(hashToken(body.token));
+  if (!c || !c.huella_calculo) return res.status(404).json({ error: "Este enlace no es válido." });
+  if (c.demo_pedida_en) return res.status(200).json({ ok: true, ya: true });
+  const avisos = deps.ajustes().avisos;
+  if (!avisos || !deps.correo) return res.status(503).json({ error: "Ahora mismo no podemos recibir la petición. Escríbenos a demo@evidran.com." });
+  const r = calcular(c.huella_calculo.entrada, deps.comercializadoras);
+  // Si el correo no sale, que lo vea y pueda escribirnos: no se marca como pedida.
+  await deps.correo.enviar({ para: avisos, ...correoAvisoDemo({ c, r }), responderA: c.email });
+  const ahora = deps.ahora().toISOString();
+  try {
+    await deps.datos.editarContacto(c.id, { demo_pedida_en: ahora, ultima_actividad: ahora });
+  } catch (err) {
+    // El aviso ya ha salido: la petición no se pierde aunque no se pueda anotar.
+    console.error("huella demo sin anotar:", err?.message || err);
+  }
+  return res.status(200).json({ ok: true });
 }
 
 // «Guárdalo para seguir luego». Sin token: primer guardado, pide correo y

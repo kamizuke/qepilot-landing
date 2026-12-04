@@ -93,6 +93,15 @@ factores nuevos).
    quedan. Si se define `CRON_SECRET` en Vercel, el cron la usa; si no, no
    hace falta (solo borra lo que ya debía borrarse).
 
+**Pide tu demo gratis (4 dic 2026).** Al final del informe hay un botón de
+un clic. Como el correo ya está confirmado, no pide nada más: manda a
+demo@evidran.com el aviso «Pide una demo: <empresa>» (al responder, le llega
+a quien la pide) y anota `huella_contacto.demo_pedida_en`. Solo avisa la
+primera vez; después el botón sale como «Demo pedida». Si el aviso no sale,
+no se anota y la persona ve el error para volver a intentarlo. Migración:
+`migraciones/huella-demo.sql`. En la calculadora, el mismo ofrecimiento es un
+enlace de correo, porque ahí aún no hay correo.
+
 El cálculo da exactamente lo mismo que el apartado de huella de la app (caso
 de prueba: 47,2 t, validado contra el Excel del MITECO con un 0,085 %).
 

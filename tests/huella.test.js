@@ -545,3 +545,32 @@ test("solo parte aproximada: «Parte de los consumos»; sin garantía de origen 
   assert.doesNotMatch(t, /alcance 2 es 0/);
   assert.equal(notaAproximado(calcular({ ...r, anio: 2025, fijas: [{ combustible: "gas_natural", cantidad: 1000 }], electricidad: [] }, COMERCIALIZADORAS)), "");
 });
+
+test("«Pide tu demo gratis» desde el informe: un clic avisa una sola vez, con respuesta a quien la pide", async () => {
+  const t = montar();
+  const token = await pedirYConfirmar(t, { llamada: false, telefono: "" });
+  const antes = t.enviados.length;
+  const r = await t.llamar({ accion: "demo", token });
+  assert.equal(r.statusCode, 200);
+  assert.equal(t.enviados.length, antes + 1);
+  const aviso = t.enviados.at(-1);
+  assert.equal(aviso.para, "demo@evidran.com");
+  assert.equal(aviso.responderA, "ana@metal.es");
+  assert.match(aviso.asunto, /Pide una demo: Metal SL/);
+  assert.match(aviso.html, /normas de 2026/);
+  assert.ok(t.datos._db.contactos[0].demo_pedida_en);
+  // Segundo clic (o recarga): no vuelve a avisar, y el informe ya sabe que la pidió.
+  const otra = await t.llamar({ accion: "demo", token });
+  assert.equal(otra.body.ya, true);
+  assert.equal(t.enviados.length, antes + 1);
+  assert.equal((await t.llamar({ accion: "informe", token })).body.demo, true);
+  assert.equal((await t.llamar({ accion: "demo", token: "x".repeat(22) })).statusCode, 404);
+});
+
+test("demo: si el aviso no sale, no se marca como pedida y se puede reintentar", async () => {
+  const t = montar();
+  const token = await pedirYConfirmar(t, { llamada: false, telefono: "" });
+  t.deps.correo.enviar = async () => { throw new Error("SMTP caído"); };
+  assert.equal((await t.llamar({ accion: "demo", token })).statusCode, 502);
+  assert.equal(t.datos._db.contactos[0].demo_pedida_en, undefined);
+});
