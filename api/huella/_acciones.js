@@ -81,6 +81,12 @@ export function correoAvisoAnual({ empresa, anio, version, ultimo, enlaceCalcula
   return { asunto: `Ya están los factores de ${anio}: calcula tu huella de ${anio}`, html: cuerpoCorreo(parrafos, pieAviso) };
 }
 
+// Botón para escribirle. No se usa «Responder a» con su correo: el filtro de
+// spam castiga un Reply-To de otro dominio (sobre todo gmail) y esos avisos no
+// llegaban (5 dic 2026: llegó el que no lo llevaba; los tres que sí, no).
+const escribirle = (email, asunto) =>
+  `<p style="margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:14px"><a href="mailto:${escaparHtml(email)}?subject=${encodeURIComponent(asunto)}" style="display:inline-block;background:#2563EB;color:#fff;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:10px">Escribir a ${escaparHtml(email)}</a></p>`;
+
 const tablaAviso = (titulo, filas) =>
   `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#16202B"><p style="margin:0 0 12px;font-weight:bold">${titulo}</p>` +
   `<table style="border-collapse:collapse;font-size:14px">${filas
@@ -131,7 +137,7 @@ export function correoAvisoCertificacion({ c, certificacion }) {
       ["Teléfono", c.telefono || "—"],
       ["Certificación", que],
       ["Acepta novedades", c.acepta_novedades ? "Sí" : "No"],
-    ]),
+    ]) + escribirle(c.email, "Tu cálculo de huella de carbono"),
   };
 }
 export const CERTIFICACIONES = {
@@ -150,12 +156,12 @@ export function correoAvisoOpinion({ c, recomendaria, comentario }) {
       ["Correo", c.email],
       ["¿La recomendaría?", recomendaria ? "Sí" : "No"],
       ["Comentario", comentario || "—"],
-    ]),
+    ]) + escribirle(c.email, "Gracias por tu opinión sobre la calculadora de huella"),
   };
 }
 
 // Aviso a Lissette cuando alguien pulsa «Pide tu demo gratis» en su informe.
-// Responder a este correo le escribe directamente a quien la pide.
+// El botón «Escribir a…» abre un correo para ella.
 export function correoAvisoDemo({ c, r }) {
   return {
     asunto: `Pide una demo: ${c.empresa}`,
@@ -166,8 +172,7 @@ export function correoAvisoDemo({ c, r }) {
       ["Huella", `${toneladas(r.total)} t CO₂e en ${r.anio} (alcance 1: ${toneladas(r.a1)} t; alcance 2: ${toneladas(r.a2)} t)`],
       ["Certificación", c.certificacion ? CERTIFICACIONES[c.certificacion] : "No lo ha dicho"],
       ["Qué pide", "Una demo de Evidran y cómo pasar a las normas de 2026"],
-      ["Cómo contestar", "Responde a este correo: le llega a quien la pide"],
-    ]),
+    ]) + escribirle(c.email, "Tu demo de Evidran"),
   };
 }
 
@@ -395,7 +400,7 @@ async function accionCertificacion(deps, body, res) {
   const avisos = deps.ajustes().avisos;
   if (!c.certificacion && avisos && deps.correo) {
     try {
-      await deps.correo.enviar({ para: avisos, ...correoAvisoCertificacion({ c, certificacion: body.certificacion }), responderA: c.email });
+      await deps.correo.enviar({ para: avisos, ...correoAvisoCertificacion({ c, certificacion: body.certificacion }) });
     } catch (err) {
       console.error("huella aviso de certificación falló:", err?.code || err?.responseCode || "sin código");
     }
@@ -417,7 +422,7 @@ async function accionOpinion(deps, body, res) {
   const avisos = deps.ajustes().avisos;
   if (avisos && deps.correo) {
     try {
-      await deps.correo.enviar({ para: avisos, ...correoAvisoOpinion({ c, recomendaria: body.recomendaria, comentario }), responderA: c.email });
+      await deps.correo.enviar({ para: avisos, ...correoAvisoOpinion({ c, recomendaria: body.recomendaria, comentario }) });
     } catch (err) {
       console.error("huella aviso de opinión falló:", err?.code || err?.responseCode || "sin código");
     }
@@ -436,7 +441,7 @@ async function accionDemo(deps, body, res) {
   if (!avisos || !deps.correo) return res.status(503).json({ error: "Ahora mismo no podemos recibir la petición. Escríbenos a demo@evidran.com." });
   const r = calcular(c.huella_calculo.entrada, deps.comercializadoras);
   // Si el correo no sale, que lo vea y pueda escribirnos: no se marca como pedida.
-  await deps.correo.enviar({ para: avisos, ...correoAvisoDemo({ c, r }), responderA: c.email });
+  await deps.correo.enviar({ para: avisos, ...correoAvisoDemo({ c, r }) });
   const ahora = deps.ahora().toISOString();
   try {
     await deps.datos.editarContacto(c.id, { demo_pedida_en: ahora, ultima_actividad: ahora });

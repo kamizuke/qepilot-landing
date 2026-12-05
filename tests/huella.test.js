@@ -555,7 +555,8 @@ test("«Pide tu demo gratis» desde el informe: un clic avisa una sola vez, con 
   assert.equal(t.enviados.length, antes + 1);
   const aviso = t.enviados.at(-1);
   assert.equal(aviso.para, "demo@evidran.com");
-  assert.equal(aviso.responderA, "ana@metal.es");
+  assert.equal(aviso.responderA, undefined);
+  assert.match(aviso.html, /mailto:ana@metal.es/);
   assert.match(aviso.asunto, /Pide una demo: Metal SL/);
   assert.match(aviso.html, /normas de 2026/);
   assert.ok(t.datos._db.contactos[0].demo_pedida_en);
@@ -610,7 +611,8 @@ test("«¿Recomendarías esta calculadora?»: una respuesta por informe, con avi
   const aviso = t.enviados.at(-1);
   assert.equal(t.enviados.length, antes + 1);
   assert.match(aviso.asunto, /^Opinión de la calculadora: la recomendaría · Metal SL/);
-  assert.equal(aviso.responderA, "ana@metal.es");
+  assert.equal(aviso.responderA, undefined);
+  assert.match(aviso.html, /mailto:ana@metal.es/);
   assert.equal((await t.llamar({ accion: "opinion", token, recomendaria: false })).body.ya, true);
   assert.equal(t.datos._db.contactos[0].recomendaria, true);
   assert.equal(t.enviados.length, antes + 1);
@@ -626,7 +628,8 @@ test("«¿Tenéis alguna certificación?»: un clic, se puede cambiar y solo la 
   assert.equal(t.datos._db.contactos[0].certificacion, "proceso");
   assert.equal(t.enviados.length, antes + 1);
   assert.match(t.enviados.at(-1).asunto, /^Certificación: En proceso de certificarse · Metal SL/);
-  assert.equal(t.enviados.at(-1).responderA, "ana@metal.es");
+  assert.equal(t.enviados.at(-1).responderA, undefined);
+  assert.match(t.enviados.at(-1).html, /Escribir a ana@metal.es/);
   await t.llamar({ accion: "certificacion", token, certificacion: "14001" });
   assert.equal(t.datos._db.contactos[0].certificacion, "14001");
   assert.equal(t.enviados.length, antes + 1);
