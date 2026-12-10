@@ -174,6 +174,14 @@ function numero(v) {
  * empezadas que no han podido entrar en la cifra ({que, texto}): con alguna, el
  * resultado es parcial y hay que decirlo. `avisos` son notas que no quitan nada.
  */
+// «acciona comercializadora b2c, s.l.» y «ACCIONA COMERCIALIZADORA B2C, S.L.» son
+// la misma: se compara sin mayúsculas, tildes, espacios ni signos.
+const clave = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function buscarComercializadora(lista, nombre) {
+  const buscada = clave(nombre);
+  return buscada ? lista.find((x) => x[0] === nombre) || lista.find((x) => clave(x[0]) === buscada) : undefined;
+}
+
 export function calcular(entrada, comercializadoras) {
   const anio = Number(entrada?.anio);
   const partidas = [];
@@ -273,7 +281,7 @@ export function calcular(entrada, comercializadoras) {
       if (contrato || gdo.factor != null) falta(contrato ? `Electricidad de ${contrato}` : "Electricidad", "escribe los kWh del año.");
       continue;
     }
-    const encontrada = lista.find((x) => x[0] === e.comercializadora);
+    const encontrada = buscarComercializadora(lista, e.comercializadora);
     const nombre = encontrada ? encontrada[0] : "Otras";
     let factor;
     let origen;
@@ -396,9 +404,12 @@ export function queFalta(r) {
 // --- Lo que va en el informe ---
 
 /** Toneladas con coma: 47,2 · 0,85 */
+// Por debajo de 0,01 t (10 kg) dos decimales darían «0,00»: se muestran las cifras
+// que hagan falta para que se vea (4 kg → «0,004»).
 export function toneladas(kg) {
   const t = kg / 1000;
-  return t.toLocaleString("es-ES", { minimumFractionDigits: t < 1 && t > 0 ? 2 : 1, maximumFractionDigits: t < 1 && t > 0 ? 2 : 1 });
+  const decimales = t <= 0 || t >= 1 ? 1 : t >= 0.01 ? 2 : Math.min(6, -Math.floor(Math.log10(t)));
+  return t.toLocaleString("es-ES", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
 }
 
 export function porcentaje(parte, total) {
@@ -506,8 +517,10 @@ export function textoCuestionario(r, empresa) {
 }
 
 /** Número para pegar en un Excel en español: coma decimal, sin miles. */
+// Sin redondear a dos decimales: 0,125 kg de refrigerante tiene que llegar como
+// 0,125 a la calculadora oficial. Seis decimales quitan solo el ruido de la coma flotante.
 export function numeroExcel(n) {
-  return String(Math.round(n * 100) / 100).replace(".", ",");
+  return String(Math.round(n * 1e6) / 1e6).replace(".", ",");
 }
 
 /** Filas para la calculadora oficial, agrupadas por pestaña y tipo. */

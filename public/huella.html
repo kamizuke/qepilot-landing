@@ -4,13 +4,13 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Calculadora de huella de carbono para empresas, gratis — Evidran</title>
-<meta name="description" content="Calcula gratis la huella de carbono de tu empresa (alcances 1 y 2) con los factores oficiales del MITECO, en 5 minutos y sin crear cuenta. Con las cifras listas para el registro del Ministerio." />
+<meta name="description" content="Calcula gratis la huella de carbono de tu empresa (alcances 1 y 2) con los factores oficiales del MITECO, en 5 minutos y sin crear cuenta. Con las cifras ordenadas para pasarlas a la calculadora oficial del MITECO." />
 <link rel="icon" href="/favicon.ico" sizes="any" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Calculadora de huella de carbono para empresas, gratis — Evidran" />
-<meta property="og:description" content="Calcula gratis la huella de carbono de tu empresa (alcances 1 y 2) con los factores oficiales del MITECO, en 5 minutos y sin crear cuenta. Con las cifras listas para el registro del Ministerio." />
+<meta property="og:description" content="Calcula gratis la huella de carbono de tu empresa (alcances 1 y 2) con los factores oficiales del MITECO, en 5 minutos y sin crear cuenta. Con las cifras ordenadas para pasarlas a la calculadora oficial del MITECO." />
 <meta property="og:url" content="https://www.evidran.com/huella" />
 <meta property="og:site_name" content="Evidran" />
 <meta property="og:locale" content="es_ES" />
@@ -107,6 +107,8 @@
   .cantidad input { padding-right: 46px; }
   .hc .cantidad input.mal { border-color: #B42318; }
   .cantidad.con-unidad { display: flex; gap: 6px; }
+  .cantidad-caja .leido[hidden] { display: none; }
+  .cantidad-caja .leido { display: block; margin-top: 3px; font-size: 12px; color: var(--ink-soft); }
   .cantidad.con-unidad input { padding-right: 12px; flex: 1; min-width: 0; }
   .hc .cantidad.con-unidad select { width: auto; flex: 0 0 auto; padding: 10px 8px; }
   .fila-hc .ayuda-pca { grid-column: 1 / -1; font-size: 13px; color: var(--ink-soft); margin: 0; }
@@ -164,7 +166,7 @@
     <p class="crumbs"><a href="/">Evidran</a> · Herramienta gratuita</p>
     <div class="eyebrow">Calculadora de huella de carbono</div>
     <h1>Tu huella de carbono en 5 minutos, con los factores oficiales del MITECO.</h1>
-    <p class="sub">Alcances 1 y 2, sin crear cuenta. Escribe los consumos de tus facturas y verás tu huella al momento. Si quieres, te enviamos el informe completo: lo que bajaría con algunos cambios, un objetivo para tu ISO 14001 y las cifras listas para el registro del Ministerio.</p>
+    <p class="sub">Alcances 1 y 2, sin crear cuenta. Escribe los consumos de tus facturas y verás tu huella al momento. Si quieres, te enviamos el informe completo: lo que bajaría con algunos cambios, un objetivo para tu ISO 14001 y las cifras ordenadas para pasarlas a la calculadora oficial del MITECO.</p>
   </div>
 </header>
 
@@ -277,10 +279,10 @@
 
     <div class="tarjeta faq-hc" style="margin-top:28px">
       <h2 style="margin-bottom:8px">Preguntas frecuentes</h2>
-      <details><summary>¿Es la calculadora oficial del Ministerio?</summary><p>No. Usa los mismos factores de emisión que la calculadora de huella de carbono de organización del MITECO y te da las cifras con los nombres exactos de sus desplegables, para que registrarla allí sea copiar y pegar.</p></details>
+      <details><summary>¿Es la calculadora oficial del Ministerio?</summary><p>No. Usa los mismos factores de emisión que la calculadora de huella de carbono de organización del MITECO y te da las cifras con los nombres exactos de sus desplegables, para que pasarlas allí sea copiar y pegar. Inscribir la huella en el registro del Ministerio tiene sus propios requisitos, que se piden aparte.</p></details>
       <details><summary>¿Qué son los alcances 1 y 2?</summary><p>Alcance 1: lo que se quema en la empresa (gas, gasóleo, combustible de vehículos y maquinaria) y las fugas de gas refrigerante de la climatización y el frío. Alcance 2: la electricidad comprada. Son los dos alcances de la calculadora de huella de organización del MITECO.</p></details>
       <details><summary>¿Por qué cuenta la biomasa si es renovable?</summary><p>Su CO₂ no se suma: el MITECO lo considera neutro porque es de origen biogénico. Lo que sí cuenta es el metano y el óxido nitroso que salen al quemarla, y en calderas grandes de hueso, astilla o pellet esa parte se nota. Es el mismo criterio que la calculadora oficial.</p></details>
-      <details><summary>¿Qué no incluye?</summary><p>El alcance 3: emisiones de proveedores, transporte contratado, viajes o residuos.</p></details>
+      <details><summary>¿Qué no incluye?</summary><p>El alcance 3: emisiones de proveedores, transporte contratado, viajes o residuos. Tampoco dos partes que sí tiene la calculadora oficial: las emisiones de proceso (las que salen de una reacción química o de un proceso industrial, no de quemar combustible) y el calor, vapor o frío que compras a otra empresa. Si tienes alguna, añádela allí.</p></details>
       <details><summary>¿De dónde saco los kilos de refrigerante?</summary><p>De la hoja de intervención o el registro del mantenedor. Se cuenta lo que se recargó en el año: lo que se repone es lo que se había fugado. Cada gas calienta distinto, por eso cada kilo se multiplica por su potencial de calentamiento (PCA). Si tu gas no está en la lista, elige «Otro gas» y escribe el PCA de su ficha técnica.</p></details>
       <details><summary>¿Guardáis mis consumos?</summary><p>Guardamos el cálculo sin ningún dato personal, para mejorar la herramienta. Tus datos de contacto, solo si pides el informe o guardas el cálculo para seguir luego.</p></details>
       <details><summary>¿Y si no tengo un dato exacto?</summary><p>Escribe tu mejor estimación y marca «aproximado»: el resultado y el informe lo indicarán.</p></details>
@@ -322,14 +324,19 @@
     return e;
   }
 
-  // «100.800», «2.500,5», «2500» → número; null si no se entiende («3 kg»)
+  // «100.800», «2.500,5», «2500» → número; null si no se entiende («3 kg»).
+  // El punto es de miles solo si va en grupos de tres tras una cifra distinta de 0:
+  // «0.125» es 0,125 (así lo escribe quien usa punto decimal), no 125.
   function leerNumero(t) {
     let s = String(t || "").replace(/\s/g, "");
-    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "");
+    if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "");
     s = s.replace(",", ".");
     const n = Number(s);
     return Number.isFinite(n) && n >= 0 ? n : null;
   }
+
+  // 1250 → «1.250» (también con cuatro cifras, que es donde se confunde), 0.125 → «0,125».
+  const cifraLeida = (n) => n.toLocaleString("es-ES", { useGrouping: "always", maximumFractionDigits: 6 });
 
   // Cantidades escritas que no son un número: no se puede calcular con ellas.
   const hayIlegibles = () => Object.values(estado).flat().some((f) =>
@@ -346,13 +353,22 @@
     const leer = () => { const n = leerNumero(fila[campo + "Texto"] ?? ""); fila[campo] = n == null ? 0 : fila.enT ? n * 1000 : n; };
     if (fila[campo + "Texto"] != null) leer();
     const input = el("input", { type: "text", inputmode: "decimal", placeholder: "0", value: fila[campo + "Texto"] || "", "aria-label": etiqueta || `Cantidad en ${unidad}` });
-    const marcar = () => input.classList.toggle("mal", leerNumero(input.value) == null);
+    // Con punto o coma, debajo se ve cómo se ha entendido («1.250» puede ser
+    // mil doscientos cincuenta o uno coma veinticinco): así se corrige antes de calcular.
+    const leido = el("small", { class: "leido", "aria-live": "polite" });
+    const marcar = () => {
+      const n = leerNumero(input.value);
+      input.classList.toggle("mal", n == null);
+      const mostrar = n != null && /[.,]/.test(input.value);
+      leido.textContent = mostrar ? `Se lee: ${cifraLeida(n)} ${toneladas && fila.enT ? "t" : unidad}` : "";
+      leido.hidden = !mostrar;
+    };
     marcar();
     input.addEventListener("input", () => { fila[campo + "Texto"] = input.value; leer(); marcar(); cambiado(); });
     const sufijo = toneladas
-      ? selector([["kg", "kg"], ["t", "t"]], fila.enT ? "t" : "kg", (v) => { fila.enT = v === "t"; leer(); cambiado(); }, "Unidad: kilos o toneladas")
+      ? selector([["kg", "kg"], ["t", "t"]], fila.enT ? "t" : "kg", (v) => { fila.enT = v === "t"; leer(); marcar(); cambiado(); }, "Unidad: kilos o toneladas")
       : el("span", null, unidad);
-    return el("div", { class: "cantidad" + (toneladas ? " con-unidad" : "") }, input, sufijo);
+    return el("div", { class: "cantidad-caja" }, el("div", { class: "cantidad" + (toneladas ? " con-unidad" : "") }, input, sufijo), leido);
   }
   function campoAprox(fila) {
     const c = el("input", { type: "checkbox" });

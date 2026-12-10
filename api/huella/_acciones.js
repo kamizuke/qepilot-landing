@@ -71,7 +71,7 @@ export function correoAvisoAnual({ empresa, anio, version, ultimo, enlaceCalcula
     `El MITECO ha publicado los factores de emisión de ${anio} en su calculadora de huella de carbono (${escaparHtml(version)}). Ya están en la calculadora de Evidran: puedes calcular la huella de ${anio} de <strong>${escaparHtml(empresa)}</strong> con las facturas del año.`,
     ...(ultimo ? [`Tu último cálculo, el de ${ultimo.anio}, dio <strong>${toneladas(Number(ultimo.total_kg))} t CO₂e</strong>. Con el de ${anio} tendrás las dos cifras para comparar.`] : []),
     boton(enlaceCalcular, `Calcular mi huella de ${anio}`),
-    "Son unos minutos: los mismos consumos que la otra vez (gas, gasóleo, luz…), ahora del año nuevo. Si pides el informe, te llega con las cifras listas para el registro del MITECO.",
+    "Son unos minutos: los mismos consumos que la otra vez (gas, gasóleo, luz…), ahora del año nuevo. Si pides el informe, te llega con las cifras ordenadas para pasarlas a la calculadora oficial del MITECO.",
     "Si llevas la ISO 14001, en Evidran la huella se calcula sola cada año con los consumos que ya registras en tus aspectos ambientales.",
     "Un saludo,<br>El equipo de Evidran<br>evidran.com",
   ];

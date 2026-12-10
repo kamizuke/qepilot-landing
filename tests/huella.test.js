@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import crypto from "node:crypto";
 import assert from "node:assert/strict";
-import { calcular, simular, objetivo, textoCuestionario, tablasMiteco, limpiarEntrada, toneladas, gasOficial, operacion, notaAproximado } from "../public/huella/calculo.js";
+import { calcular, simular, objetivo, textoCuestionario, tablasMiteco, limpiarEntrada, toneladas, gasOficial, operacion, notaAproximado, numeroExcel } from "../public/huella/calculo.js";
 import { COMERCIALIZADORAS } from "../public/huella/comercializadoras.js";
 import { crearCalculadora, correoInforme, hashToken, limpiar, limpiarBorrador, borradorConDatos, enviarAvisoAnual } from "../api/huella/_acciones.js";
 import { montarMensaje } from "../api/agenda/_correo.js";
@@ -636,4 +636,21 @@ test("«¿Tenéis alguna certificación?»: un clic, se puede cambiar y solo la 
   assert.equal((await t.llamar({ accion: "informe", token })).body.certificacion, "14001");
   await t.llamar({ accion: "demo", token });
   assert.match(t.enviados.at(-1).html, /Certificación<\/td><td[^>]*>ISO 14001/);
+});
+
+test("validación externa (10 dic): mayúsculas, cifras pequeñas y decimales del Excel", () => {
+  const con = (comercializadora) => calcular({ anio: 2025, electricidad: [{ comercializadora, gdo: "no", kwh: 10000 }] }, COMERCIALIZADORAS);
+  const oficial = con("ACCIONA COMERCIALIZADORA B2C, S.L.");
+  const minusculas = con("  acciona comercializadora b2c s.l ");
+  assert.equal(minusculas.total, oficial.total);
+  assert.deepEqual(minusculas.avisos, []);
+  assert.equal(minusculas.partidas[0].celdas[0], "ACCIONA COMERCIALIZADORA B2C, S.L.");
+  assert.equal(toneladas(4), "0,004");
+  assert.equal(toneladas(0.3), "0,0003");
+  assert.equal(toneladas(12), "0,01");
+  assert.equal(toneladas(0), "0,0");
+  assert.equal(numeroExcel(0.125), "0,125");
+  assert.equal(numeroExcel(0.1 + 0.2), "0,3");
+  const r = calcular({ anio: 2025, fugas: [{ gas: "R-410A", kg: 0.125 }] }, COMERCIALIZADORAS);
+  assert.ok(tablasMiteco(r).some((t) => t.filas.some((f) => f.includes("0,125"))));
 });

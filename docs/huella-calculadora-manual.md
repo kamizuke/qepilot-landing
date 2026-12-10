@@ -189,3 +189,12 @@ fase 1 es marcar cada dato como aproximado.
 | Copiar factores | `tools/copiar-factores-huella.mjs` |
 | Servidor local | `tools/agenda-local.mjs` (`/huella`, correos en `/_correos`) |
 | Rutas (`/huella/seguir/<enlace>` y `/huella/baja/<enlace>` incluidas), no-indexar y cron diario | `vercel.json`, `public/sitemap.xml` |
+
+## Validación externa (10 dic 2026)
+
+- Factores comprobados contra el Excel v17 del MITECO: coinciden.
+- Cantidades: «0.125» se lee como 0,125 (el punto solo es de miles en grupos de tres tras una cifra distinta de 0). Con punto o coma, debajo del campo sale «Se lee: …» para ver cómo se ha entendido («1.250» → 1.250).
+- Las cifras para la calculadora oficial llevan todos los decimales (0,125, no 0,13).
+- La comercializadora se busca sin distinguir mayúsculas, tildes, espacios ni signos, y se guarda con el nombre oficial.
+- Menos de 10 kg se muestran con las cifras que hagan falta (4 kg → 0,004 t), nunca «0,00».
+- Textos: ya no se dice «cifras listas para el registro», sino «cifras ordenadas para pasarlas a la calculadora oficial del MITECO». Se avisa de que no recoge emisiones de proceso ni calor, vapor o frío comprados.
