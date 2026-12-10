@@ -311,6 +311,7 @@ export function calcular(entrada, comercializadoras) {
       kg: kwh * factor,
       aprox: !!e.aprox,
       celdas: [nombre, gdo.miteco],
+      gdo: gdo.value,
       nota: notaGdo(gdo.value),
     });
   }
@@ -508,8 +509,19 @@ export function textoCuestionario(r, empresa) {
     const pct = porcentaje(principal.kg, r.total);
     partes.push(principal.kg === r.total ? `Todo procede de ${principal.ambito}.` : `La mayor parte procede de ${principal.ambito} (${pct} % del total).`);
   }
-  const gdo = r.partidas.filter((p) => p.bloque === "electricidad" && p.factor === 0);
-  if (gdo.length && r.a2 === 0) partes.push("El alcance 2 es 0 porque la electricidad tiene garantía de origen renovable.");
+  // Solo se afirma la garantía de origen si la persona la ha marcado: una
+  // comercializadora con factor 0 sin garantía marcada también da 0 (10 dic).
+  const luz = r.partidas.filter((p) => p.bloque === "electricidad");
+  if (luz.length && r.a2 === 0) {
+    const conGdo = luz.filter((p) => p.gdo === "renovable").length;
+    partes.push(
+      conGdo === luz.length
+        ? "El alcance 2 es 0 porque la electricidad tiene garantía de origen renovable."
+        : conGdo
+          ? `El alcance 2 es 0: parte de la electricidad tiene garantía de origen renovable y el resto es de una comercializadora con factor 0 en ${r.anio}, según el MITECO.`
+          : `El alcance 2 es 0 porque el MITECO da factor 0 a la comercializadora de la electricidad en ${r.anio}.`
+    );
+  }
   const aprox = notaAproximado(r, "estimaciones");
   if (aprox) partes.push(aprox);
   partes.push("No incluye el alcance 3 (emisiones indirectas de la cadena de valor).");

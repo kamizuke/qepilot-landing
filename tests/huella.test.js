@@ -654,3 +654,11 @@ test("validación externa (10 dic): mayúsculas, cifras pequeñas y decimales de
   const r = calcular({ anio: 2025, fugas: [{ gas: "R-410A", kg: 0.125 }] }, COMERCIALIZADORAS);
   assert.ok(tablasMiteco(r).some((t) => t.filas.some((f) => f.includes("0,125"))));
 });
+
+test("alcance 2 a 0: solo se habla de garantía de origen si se marcó (10 dic)", () => {
+  const luz = (gdo) => calcular({ anio: 2025, electricidad: [{ comercializadora: "ACCIONA COMERCIALIZADORA B2C, S.L.", gdo, kwh: 1000 }] }, COMERCIALIZADORAS);
+  const sin = textoCuestionario(luz("no"));
+  assert.doesNotMatch(sin, /garantía de origen/);
+  assert.match(sin, /el MITECO da factor 0 a la comercializadora de la electricidad en 2025/);
+  assert.match(textoCuestionario(luz("renovable")), /tiene garantía de origen renovable/);
+});

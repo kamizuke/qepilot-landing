@@ -108,6 +108,9 @@
   .hc .cantidad input.mal { border-color: #B42318; }
   .cantidad.con-unidad { display: flex; gap: 6px; }
   .cantidad-caja .leido[hidden] { display: none; }
+  .hc .cantidad input.duda { border-color: #B54708; }
+  .cantidad-caja .leido.duda { color: #9A3412; font-weight: 600; }
+  .cantidad-caja .elige { font: inherit; font-weight: 700; color: var(--blue, #2563EB); background: #FFF4E5; border: 1px solid #F5C98B; border-radius: 6px; padding: 2px 6px; cursor: pointer; }
   .cantidad-caja .leido { display: block; margin-top: 3px; font-size: 12px; color: var(--ink-soft); }
   .cantidad.con-unidad input { padding-right: 12px; flex: 1; min-width: 0; }
   .hc .cantidad.con-unidad select { width: auto; flex: 0 0 auto; padding: 10px 8px; }
@@ -343,6 +346,15 @@
     Object.entries(f).some(([k, v]) => k.endsWith("Texto") && leerNumero(v) == null));
   const AVISO_ILEGIBLE = "Hay una cantidad que no se entiende (en rojo). Escribe solo el número, sin unidades.";
 
+  // «1.250» o «1,250»: puede ser mil doscientos cincuenta o uno coma veinticinco.
+  // No se adivina: hasta que la persona elige, no se calcula (10 dic).
+  const esAmbiguo = (t) => /^[1-9]\d{0,2}[.,]\d{3}$/.test(String(t || "").replace(/\s/g, ""));
+  const hayAmbiguos = () => Object.values(estado).flat().some((f) =>
+    Object.entries(f).some(([k, v]) => k.endsWith("Texto") && esAmbiguo(v)));
+  const AVISO_AMBIGUO = "Hay una cantidad que se puede leer de dos formas (en naranja). Elige debajo de ella cuál es.";
+  // Primer problema que impide calcular, o "".
+  const problemaCantidades = () => hayIlegibles() ? AVISO_ILEGIBLE : hayAmbiguos() ? AVISO_AMBIGUO : "";
+
   const anioActual = () => Number($("anio").value);
 
   // Con `toneladas`, un campo en kg deja elegir «t»: quien gasta miles de
@@ -356,11 +368,26 @@
     // Con punto o coma, debajo se ve cómo se ha entendido («1.250» puede ser
     // mil doscientos cincuenta o uno coma veinticinco): así se corrige antes de calcular.
     const leido = el("small", { class: "leido", "aria-live": "polite" });
+    const elegir = (texto) => { input.value = texto; fila[campo + "Texto"] = texto; leer(); marcar(); cambiado(); input.focus(); };
     const marcar = () => {
       const n = leerNumero(input.value);
+      const u = toneladas && fila.enT ? "t" : unidad;
+      const duda = n != null && esAmbiguo(input.value);
       input.classList.toggle("mal", n == null);
+      input.classList.toggle("duda", duda);
+      leido.classList.toggle("duda", duda);
+      if (duda) {
+        const [entero, resto] = input.value.replace(/\s/g, "").split(/[.,]/);
+        const miles = Number(entero + resto), decimal = Number(`${entero}.${resto}`);
+        leido.replaceChildren("¿Cuál es? ",
+          el("button", { type: "button", class: "elige", onclick: () => elegir(String(miles)) }, `${cifraLeida(miles)} ${u}`),
+          " o ",
+          el("button", { type: "button", class: "elige", onclick: () => elegir(String(decimal).replace(".", ",")) }, `${cifraLeida(decimal)} ${u}`));
+        leido.hidden = false;
+        return;
+      }
       const mostrar = n != null && /[.,]/.test(input.value);
-      leido.textContent = mostrar ? `Se lee: ${cifraLeida(n)} ${toneladas && fila.enT ? "t" : unidad}` : "";
+      leido.textContent = mostrar ? `Se lee: ${cifraLeida(n)} ${u}` : "";
       leido.hidden = !mostrar;
     };
     marcar();
@@ -488,7 +515,12 @@
 
   function cambiado() {
     calculoId = null;
-    if (!$("resultado").classList.contains("oculto")) mostrarResultado();
+    if (!problemaCantidades() && [AVISO_AMBIGUO, AVISO_ILEGIBLE].includes($("aviso-calcular").textContent)) $("aviso-calcular").textContent = "";
+    if ($("resultado").classList.contains("oculto")) return;
+    // Con una cantidad dudosa no se enseña una cifra que puede estar mal.
+    const problema = problemaCantidades();
+    if (problema) { $("resultado").classList.add("oculto"); $("aviso-calcular").textContent = problema; return; }
+    mostrarResultado();
   }
 
   async function api(cuerpo) {
@@ -598,7 +630,8 @@
 
   $("calcular").addEventListener("click", async () => {
     await cargaComercializadoras;
-    if (hayIlegibles()) { $("aviso-calcular").textContent = AVISO_ILEGIBLE; return; }
+    const problema = problemaCantidades();
+    if (problema) { $("aviso-calcular").textContent = problema; return; }
     const r = calcular(entrada(), comercializadoras);
     if (!r.partidas.length) {
       $("aviso-calcular").textContent = r.faltan.length ? r.faltan.map((f) => f.texto).join(" ") : "Escribe al menos un consumo.";
@@ -615,7 +648,8 @@
     const aviso = $("aviso-enviar");
     aviso.className = "aviso-hc";
     const email = $("f-email").value.trim(), empresa = $("f-empresa").value.trim(), telefono = $("f-telefono").value.trim();
-    if (hayIlegibles()) { aviso.className = "aviso-hc mal"; aviso.textContent = AVISO_ILEGIBLE; return; }
+    const problema = problemaCantidades();
+    if (problema) { aviso.className = "aviso-hc mal"; aviso.textContent = problema; return; }
     if (!email || !empresa) { aviso.className = "aviso-hc mal"; aviso.textContent = "Escribe tu correo y el nombre de la empresa."; return; }
     if (!$("f-informe").checked) { aviso.className = "aviso-hc mal"; aviso.textContent = "Marca la casilla para recibir el informe."; return; }
     if ($("f-llamada").checked && !telefono) { aviso.className = "aviso-hc mal"; aviso.textContent = "Para que te llamemos, deja tu teléfono."; return; }
