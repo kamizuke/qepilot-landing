@@ -200,3 +200,4 @@ fase 1 es marcar cada dato como aproximado.
 - Textos: ya no se dice «cifras listas para el registro», sino «cifras ordenadas para pasarlas a la calculadora oficial del MITECO». Se avisa de que no recoge emisiones de proceso ni calor, vapor o frío comprados.
 - «1.250» o «1,250» (una cifra de 1 a 3 dígitos, separador y tres cifras) no se adivina: el campo se pone en naranja, debajo salen dos botones («1.250 kWh» o «1,25 kWh») y no se calcula ni se envía hasta elegir.
 - Alcance 2 a 0: solo se dice «garantía de origen renovable» si la persona la marcó. Si es una comercializadora con factor 0 sin garantía marcada, el texto dice que el MITECO le da factor 0.
+- Si se elige la lectura decimal y vuelve a ser dudosa («1.234» → «1,234»), se guarda con un cero al final («1,2340»): misma cantidad y ya no vuelve a preguntar.

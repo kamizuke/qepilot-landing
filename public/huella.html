@@ -368,6 +368,9 @@
     // Con punto o coma, debajo se ve cómo se ha entendido («1.250» puede ser
     // mil doscientos cincuenta o uno coma veinticinco): así se corrige antes de calcular.
     const leido = el("small", { class: "leido", "aria-live": "polite" });
+    // «1,234» elegido como decimal seguiría siendo dudoso y volvería a preguntar:
+    // un cero al final («1,2340») lo deja claro sin cambiar la cantidad.
+    const sinDuda = (texto) => (esAmbiguo(texto) ? texto + "0" : texto);
     const elegir = (texto) => { input.value = texto; fila[campo + "Texto"] = texto; leer(); marcar(); cambiado(); input.focus(); };
     const marcar = () => {
       const n = leerNumero(input.value);
@@ -382,7 +385,7 @@
         leido.replaceChildren("¿Cuál es? ",
           el("button", { type: "button", class: "elige", onclick: () => elegir(String(miles)) }, `${cifraLeida(miles)} ${u}`),
           " o ",
-          el("button", { type: "button", class: "elige", onclick: () => elegir(String(decimal).replace(".", ",")) }, `${cifraLeida(decimal)} ${u}`));
+          el("button", { type: "button", class: "elige", onclick: () => elegir(sinDuda(String(decimal).replace(".", ","))) }, `${cifraLeida(decimal)} ${u}`));
         leido.hidden = false;
         return;
       }
