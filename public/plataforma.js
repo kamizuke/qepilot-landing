@@ -148,4 +148,25 @@
       });
     });
   });
+
+  // Capturas reales: ampliar en una ventana (Escape o clic fuera la cierran)
+  var capturas = document.querySelectorAll("[data-captura]");
+  if (capturas.length && window.HTMLDialogElement) {
+    var dlg = document.createElement("dialog");
+    dlg.className = "captura-dlg";
+    dlg.setAttribute("aria-label", "Captura de Evidran ampliada");
+    dlg.innerHTML = '<button type="button">Cerrar ×</button><img alt="">';
+    document.body.appendChild(dlg);
+    dlg.addEventListener("click", function (e) {
+      if (e.target === dlg || e.target.tagName === "BUTTON") dlg.close();
+    });
+    Array.prototype.forEach.call(capturas, function (b) {
+      b.addEventListener("click", function () {
+        var grande = dlg.querySelector("img");
+        grande.src = b.getAttribute("data-captura");
+        grande.alt = b.querySelector("img").alt;
+        dlg.showModal();
+      });
+    });
+  }
 })();
