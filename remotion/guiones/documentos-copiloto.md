@@ -1,6 +1,6 @@
 # Vídeo · Sube un documento y pregúntale al copiloto
 
-Para la landing (16:9, 1920×1080), 39,5 s. Pensado sin sonido.
+Para la landing, 39,5 s, en dos formatos: horizontal (16:9, 1920×1080) y vertical para móvil (9:16, 1080×1920). Pensado sin sonido.
 
 - **Público:** responsable de calidad.
 - **Dolor:** la respuesta está escrita en un procedimiento, pero hay que encontrar el archivo, la edición y el apartado. La culpa es de las carpetas, no de la persona.
@@ -21,6 +21,6 @@ Para la landing (16:9, 1920×1080), 39,5 s. Pensado sin sonido.
 
 **Retoques en pantalla:** el PG-07 ya estaba dado de alta en la organización de pruebas, así que se ocultó de la lista (y el aviso de repetido) para enseñar la primera subida. Arrastre del archivo, tecleo y cursor son animación; la espera real de la respuesta está acortada.
 
-**Montaje:** desde `remotion/`, `npx remotion render src/documentos-index.tsx DocumentosCopiloto salida.mp4 --muted`.
+**Montaje:** desde `remotion/`, `npx remotion render src/documentos-index.tsx DocumentosCopiloto salida.mp4 --muted` (o `DocumentosCopilotoVertical` para el vertical).
 
 **No se dice:** que lea carpetas solo, que haga búsqueda «inteligente» ni que acierte siempre.

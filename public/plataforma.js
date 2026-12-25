@@ -149,6 +149,18 @@
     });
   });
 
+  // Vídeos con versión vertical: en móvil se carga esa (se decide una vez, al abrir la página)
+  if (window.matchMedia && window.matchMedia("(max-width: 640px)").matches) {
+    Array.prototype.forEach.call(document.querySelectorAll("video[data-movil]"), function (v) {
+      var base = v.getAttribute("data-movil");
+      v.width = 1080;
+      v.height = 1920;
+      v.poster = base + "-poster.jpg";
+      v.src = base + ".mp4";
+      v.parentNode.classList.add("vertical");
+    });
+  }
+
   // Capturas reales: ampliar en una ventana (Escape o clic fuera la cierran)
   var capturas = document.querySelectorAll("[data-captura]");
   if (capturas.length && window.HTMLDialogElement) {

@@ -1,4 +1,5 @@
-// «Sube un documento y pregúntale al copiloto» · vídeo de la landing (16:9, sin sonido).
+// «Sube un documento y pregúntale al copiloto» · vídeo de la landing, sin sonido.
+// Dos formatos con los mismos tiempos: horizontal (16:9) y vertical para móvil (9:16).
 // Guion: guiones/documentos-copiloto.md. Pantallas reales de la app (25/12/2026 y 22/12/2026),
 // organización de pruebas y procedimiento PG-07 ficticio.
 import React from "react";
@@ -56,17 +57,19 @@ const ARCHIVOS = [
   ["Plan de inspección.xlsx", "Calidad › Registros"],
 ];
 
-const Archivos: React.FC = () => {
+const Archivos: React.FC<{ v?: boolean }> = ({ v }) => {
   const t = useT();
   return (
-    <div style={{ ...tarjeta, width: 1300, background: "#fff" }}>
+    <div style={{ ...tarjeta, width: v ? 960 : 1300, background: "#fff" }}>
       {ARCHIVOS.map(([n, d], i) => {
         const k = p(t, 5 + i * 0.16, 0.5);
         return (
-          <div key={n} style={{ display: "flex", alignItems: "center", gap: 26, padding: "25px 40px", borderTop: i ? "2px solid #EDEFF2" : undefined, opacity: k, transform: `translateY(${(1 - k) * 18}px)` }}>
-            <IconoDoc />
-            <span style={{ fontSize: 38, fontWeight: 600, color: TINTA, flex: 1 }}>{n}</span>
-            <span style={{ fontSize: 28, color: SUAVE }}>{d}</span>
+          <div key={n} style={{ display: "flex", alignItems: "center", gap: 26, padding: v ? "30px 36px" : "25px 40px", borderTop: i ? "2px solid #EDEFF2" : undefined, opacity: k, transform: `translateY(${(1 - k) * 18}px)` }}>
+            <IconoDoc s={v ? 52 : 40} />
+            <div style={{ flex: 1, display: "flex", flexDirection: v ? "column" : "row", alignItems: v ? "flex-start" : "center", gap: v ? 8 : 26 }}>
+              <span style={{ fontSize: v ? 44 : 38, fontWeight: 600, color: TINTA, flex: v ? undefined : 1 }}>{n}</span>
+              <span style={{ fontSize: v ? 32 : 28, color: SUAVE }}>{d}</span>
+            </div>
           </div>
         );
       })}
@@ -74,22 +77,26 @@ const Archivos: React.FC = () => {
   );
 };
 
-// ---------- Subida: la captura mide 2560×1100; en pantalla, 1600 de ancho ----------
-const E = 1600 / 2560;
+// ---------- Subida: la captura mide 2560×1100. En horizontal cabe entera; en vertical
+// se ve una ventana de 1163 px que la cámara lleva de un lado a otro ----------
 const T = { abrir: 12.3, soltar: 14.6, fecha: 18.9, guardar: 21 };
-const Subida: React.FC = () => {
+const Subida: React.FC<{ v?: boolean }> = ({ v }) => {
   const t = useT();
-  const capa = (n: string, a: number) => <Img src={img(n)} style={{ position: "absolute", inset: 0, width: 1600, opacity: a === 0 ? 1 : p(t, a, 0.22, Easing.linear) }} />;
+  const E = v ? 0.86 : 1600 / 2560, ancho = v ? 1000 : 1600, alto = v ? 946 : 688;
+  const capa = (n: string, a: number) => <Img src={img(n)} style={{ position: "absolute", left: 0, top: 0, width: 2560 * E, maxWidth: "none", opacity: a === 0 ? 1 : p(t, a, 0.22, Easing.linear) }} />;
   // punta del cursor, en píxeles de la captura
-  const x = ruta(t, [[10.4, 1900], [11.9, 1640], [12.7, 1640], [13.3, 2250], [14.5, 900], [15.2, 900], [16.4, 1500], [17.6, 1500], [18.5, 2200], [19.6, 2200], [20.7, 2420]]);
-  const y = ruta(t, [[10.4, 900], [11.9, 415], [12.7, 415], [13.3, 1080], [14.5, 620], [15.2, 620], [16.4, 1010], [17.6, 1010], [18.5, 875], [19.6, 875], [20.7, 1020]]);
+  const x = ruta(t, v ? [[11, 1900], [11.9, 1640], [12.7, 1640], [13.4, 500], [14.5, 180], [15.2, 180], [16.4, 900], [17.2, 1900], [18.5, 2200], [19.6, 2200], [20.7, 2420]] : [[10.4, 1900], [11.9, 1640], [12.7, 1640], [13.3, 2250], [14.5, 900], [15.2, 900], [16.4, 1500], [17.6, 1500], [18.5, 2200], [19.6, 2200], [20.7, 2420]]);
+  const y = ruta(t, v ? [[11, 900], [11.9, 415], [12.7, 415], [13.4, 1050], [14.5, 620], [15.2, 620], [16.4, 1020], [17.2, 1020], [18.5, 875], [19.6, 875], [20.7, 1020]] : [[10.4, 900], [11.9, 415], [12.7, 415], [13.3, 1080], [14.5, 620], [15.2, 620], [16.4, 1010], [17.6, 1010], [18.5, 875], [19.6, 875], [20.7, 1020]]);
   const lleva = t > 13.2 && t < T.soltar + 0.25;
   // recuadro suave sobre lo que ha rellenado Evidran
   // cámara: se acerca a la ficha y luego va a la fecha y a «Guardar»
-  const zoom = ruta(t, [[14.9, 1], [15.9, 1.25]]), camX = ruta(t, [[17.9, 0], [18.7, -400]]), camY = ruta(t, [[14.9, 0], [15.9, -172]]);
+  const der = -(2560 * E - ancho);
+  const zoom = v ? 1 : ruta(t, [[14.9, 1], [15.9, 1.25]]);
+  const camX = ruta(t, v ? [[10.7, 0], [11.5, der], [12.6, der], [13.3, 0], [16.6, 0], [17.4, der]] : [[17.9, 0], [18.7, -400]]);
+  const camY = v ? 0 : ruta(t, [[14.9, 0], [15.9, -172]]);
   const marca = p(t, 16, 0.4) * (1 - p(t, 18.2, 0.4));
   return (
-    <div style={{ position: "relative", width: 1600, height: 688 }}>
+    <div style={{ position: "relative", width: ancho, height: alto }}>
       <div style={{ ...tarjeta, position: "absolute", inset: 0 }}>
        <div style={{ position: "absolute", inset: 0, transform: `translate(${camX}px, ${camY}px) scale(${zoom})`, transformOrigin: "0 0" }}>
         {capa("a.png", 0)}{capa("b.png", T.abrir + 0.1)}{capa("c.png", T.soltar + 0.2)}{capa("d.png", T.fecha)}
@@ -97,11 +104,11 @@ const Subida: React.FC = () => {
           <div key={l} style={{ position: "absolute", left: l * E, top: a * E, width: w * E, height: 112 * E, borderRadius: 18, boxShadow: `inset 0 0 0 4px ${AZUL}`, background: "rgba(37,99,235,.08)", opacity: marca }} />
         ))}
       {lleva && (
-        <div style={{ position: "absolute", left: x * E + 22, top: y * E + 26, display: "flex", gap: 14, alignItems: "center", background: "#fff", borderRadius: 14, padding: "14px 22px", boxShadow: "0 14px 34px rgba(22,32,43,.24)", fontSize: 27, fontWeight: 650, whiteSpace: "nowrap", color: TINTA, opacity: p(t, 13.2, 0.25) * (1 - p(t, T.soltar, 0.25)) }}>
+        <div style={{ position: "absolute", left: (x * E + 22) / (v ? 1.35 : 1), top: (y * E + 26) / (v ? 1.35 : 1), display: "flex", gap: 14, alignItems: "center", background: "#fff", borderRadius: 14, padding: "14px 22px", boxShadow: "0 14px 34px rgba(22,32,43,.24)", fontSize: 27, fontWeight: 650, whiteSpace: "nowrap", color: TINTA, zoom: v ? 1.35 : 1, opacity: p(t, 13.2, 0.25) * (1 - p(t, T.soltar, 0.25)) }}>
           <IconoDoc s={32} c={AZUL} />PG-07 Recepción de material.pdf
         </div>
       )}
-      <Cursor x={x * E} y={y * E} clics={[T.abrir - 0.15, T.fecha - 0.25, T.guardar]} ver={p(t, 10.4, 0.4)} />
+      <Cursor x={x * E} y={y * E} clics={[T.abrir - 0.15, T.fecha - 0.25, T.guardar]} ver={p(t, v ? 11 : 10.4, 0.4)} />
        </div>
       </div>
     </div>
@@ -110,7 +117,6 @@ const Subida: React.FC = () => {
 
 // ---------- Copiloto: captura de 1140×1350, por piezas ----------
 const PREGUNTA = "¿Cuántos lotes de un proveedor nuevo hay que inspeccionar, según el PG-07?";
-const K = 940 / 1350;
 const Pieza: React.FC<{ x: number; y: number; w: number; h: number; a: number }> = ({ x, y, w, h, a }) => {
   const k = p(useT(), a, 0.55);
   return (
@@ -119,14 +125,15 @@ const Pieza: React.FC<{ x: number; y: number; w: number; h: number; a: number }>
     </div>
   );
 };
-const Copiloto: React.FC = () => {
+const Copiloto: React.FC<{ v?: boolean }> = ({ v }) => {
   const t = useT();
+  const K = v ? 1000 / 1140 : 940 / 1350, f = K / (940 / 1350);
   const enviado = 26.4;
   const n = Math.round(interpolate(t, [23.2, 25.8], [0, PREGUNTA.length], cl));
   const escribe = t > 23 && t < enviado;
   const luz = (a: number) => interpolate(t, [a, a + 0.7], [0, 100], { ...cl, easing: viaje });
   return (
-    <div style={{ position: "relative", width: 1140 * K, height: 940 }}>
+    <div style={{ position: "relative", width: 1140 * K, height: 1350 * K }}>
       <div style={{ position: "absolute", width: 1140, height: 1350, transform: `scale(${K})`, transformOrigin: "0 0", borderRadius: 42, overflow: "hidden", boxShadow: "0 40px 110px rgba(22,32,43,.22)" }}>
         <Img src={img("copiloto.png")} style={{ position: "absolute", width: 1140 }} />
         <div style={{ position: "absolute", left: 4, right: 4, top: 152, height: 1000, background: "#F6F7F2" }} />
@@ -149,12 +156,12 @@ const Copiloto: React.FC = () => {
           <div key={a} style={{ position: "absolute", left: l - 6, top: a, width: w + 6, height: 54, borderRadius: 10, background: "#BFD6FF", mixBlendMode: "multiply", clipPath: `inset(0 ${100 - luz(d)}% 0 0)` }} />
         ))}
       </div>
-      <Cursor x={interpolate(t, [24.6, 25.9], [640, 690], { ...cl, easing: viaje })} y={interpolate(t, [24.6, 25.9], [1010, 880], { ...cl, easing: viaje })} clics={[26.2]} ver={p(t, 24.6, 0.4) * (1 - p(t, 27, 0.4))} />
+      <Cursor x={interpolate(t, [24.6, 25.9], [640, 690], { ...cl, easing: viaje }) * f} y={interpolate(t, [24.6, 25.9], [1010, 880], { ...cl, easing: viaje }) * f} clics={[26.2]} ver={p(t, 24.6, 0.4) * (1 - p(t, 27, 0.4))} />
     </div>
   );
 };
 
-const Nota: React.FC = () => <span style={{ fontSize: 26, fontWeight: 550, color: SUAVE }}>Producto real · Datos de ejemplo</span>;
+const Nota: React.FC<{ tam?: number }> = ({ tam = 26 }) => <span style={{ fontSize: tam, fontWeight: 550, color: SUAVE }}>Producto real · Datos de ejemplo</span>;
 
 export const DocumentosCopiloto: React.FC = () => (
   <AbsoluteFill style={{ background: FONDO, fontFamily: FUENTE }}>
@@ -184,6 +191,34 @@ export const DocumentosCopiloto: React.FC = () => (
       <Img src={staticFile("anuncio01/evidran-logo.svg")} style={{ height: 130 }} />
       <div style={{ ...rotulo, fontSize: 96, width: 1300 }}>Tus documentos, a mano cuando preguntas</div>
       <div style={{ fontSize: 42, fontWeight: 650, color: AZUL }}>evidran.com</div>
+    </Tramo>
+  </AbsoluteFill>
+);
+
+// ---------- Vertical (1080×1920), para móvil ----------
+const grande: React.CSSProperties = { ...rotulo, fontSize: 86 };
+const arriba: React.CSSProperties = { left: 60, right: 60, top: 290, height: 300, display: "flex", alignItems: "flex-end" };
+export const DocumentosCopilotoVertical: React.FC = () => (
+  <AbsoluteFill style={{ background: FONDO, fontFamily: FUENTE }}>
+    <style>{fuentes}</style>
+    <Tramo a={-1} b={4.7} st={{ left: 70, right: 70, top: 590, textAlign: "center" }}>
+      <div style={{ ...rotulo, fontSize: 116 }}>¿Cuántos lotes de un proveedor nuevo hay que inspeccionar, según nuestro procedimiento?</div>
+    </Tramo>
+    <Tramo a={4.7} b={9.6} st={arriba}><div style={grande}>Está escrito. En alguno de estos archivos.</div></Tramo>
+    <Tramo a={4.7} b={9.6} st={{ left: 60, top: 650 }}><Archivos v /></Tramo>
+    <Tramo a={9.6} b={15} st={arriba}><div style={grande}>Sube el procedimiento para que Evidran te responda</div></Tramo>
+    <Tramo a={15} b={18.4} st={arriba}><div style={grande}>Evidran lee el código, el nombre y la edición</div></Tramo>
+    <Tramo a={18.4} b={22.2} st={arriba}><div style={grande}>Tú compruebas los datos y guardas</div></Tramo>
+    <Tramo a={9.6} b={22.2} st={{ left: 40, top: 650 }}><Subida v /></Tramo>
+    <Tramo a={9.8} b={22.2} st={{ left: 60, top: 1630 }}><Nota tam={32} /></Tramo>
+    <Tramo a={22.2} b={28} st={{ ...arriba, top: 130 }}><div style={grande}>Pregunta con tus palabras</div></Tramo>
+    <Tramo a={28} b={35} st={{ ...arriba, top: 130 }}><div style={grande}>Contesta tu procedimiento, con edición y apartado</div></Tramo>
+    <Tramo a={22.2} b={35} st={{ left: 40, top: 490 }}><Copiloto v /></Tramo>
+    <Tramo a={22.4} b={35} st={{ left: 60, top: 1720 }}><Nota tam={32} /></Tramo>
+    <Tramo a={35} b={60} st={{ left: 60, right: 60, top: 610, display: "flex", flexDirection: "column", alignItems: "center", gap: 90, textAlign: "center" }}>
+      <Img src={staticFile("anuncio01/evidran-logo.svg")} style={{ height: 150 }} />
+      <div style={{ ...rotulo, fontSize: 112 }}>Tus documentos, a mano cuando preguntas</div>
+      <div style={{ fontSize: 54, fontWeight: 650, color: AZUL }}>evidran.com</div>
     </Tramo>
   </AbsoluteFill>
 );
