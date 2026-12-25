@@ -29,6 +29,7 @@ nav { position: sticky; top: 0; z-index: 50; background: rgba(247,246,242,.85); 
 .nav-links { display: flex; gap: 26px; align-items: center; }
 .nav-links a { color: var(--ink-soft); text-decoration: none; font-size: 14.5px; font-weight: 600; }
 .nav-links a:hover { color: var(--blue); }
+.nav-links a.btn-primary, .nav-links a.btn-primary:hover { color: #fff; }
 .nav-burger { display: none; flex-direction: column; justify-content: center; gap: 5px; width: 40px; height: 40px; padding: 8px; background: transparent; border: 0; cursor: pointer; }
 .nav-burger span { display: block; width: 100%; height: 2px; background: var(--ink); border-radius: 2px; transition: transform .2s, opacity .2s; }
 nav.nav-open .nav-burger span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
