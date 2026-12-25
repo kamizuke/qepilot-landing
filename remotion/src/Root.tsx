@@ -1,5 +1,6 @@
 import React from "react";
 import "./index.css";
+import { Demo15, DURACION_DEMO15, FPS15 } from "./Demo15";
 import { AbsoluteFill, Composition } from "remotion";
 import { MyComposition } from "./Composition";
 import { Anuncio01, Anuncio01Props, DURACION_ANUNCIO01 } from "./Anuncio01";
@@ -64,6 +65,8 @@ export const RemotionRoot: React.FC = () => {
   return (
     <>
       <MyComposition />
+      {/* Demo 15 · «El relevo»: plantillas sueltas por área y conocimiento que se va con la persona */}
+      <Composition id="Demo15" component={Demo15} durationInFrames={DURACION_DEMO15} fps={FPS15} width={1920} height={1080} />
       {/* Anuncio 14 solo para LinkedIn: la transición a ISO 9001:2026 / 14001:2026 */}
       <Composition id="Anuncio14" component={Anuncio14} durationInFrames={DURACION_ANUNCIO14} fps={30} width={1920} height={1080} />
       {/* Anuncio 13 solo para LinkedIn: cuatro versiones con estética y música propias */}
